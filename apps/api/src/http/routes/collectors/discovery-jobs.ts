@@ -7,7 +7,7 @@ type Job = {
   id: string;
   source: string;
   status: "running" | "completed" | "error";
-  result?: ScanResult;
+  result?: unknown;
   message?: string;
   finishedAt?: number;
 };
@@ -41,17 +41,27 @@ export function runDiscoveryRequest<T extends ScanResult>(
   source: string,
   run: () => Promise<T>,
 ) {
+  return runCollectorJob(request, reply, source, () => withDiscoveryProgress(source, run));
+}
+
+export function runCollectorJob<T>(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  source: string,
+  run: () => Promise<T>,
+) {
   if ((request.query as { background?: string }).background !== "1") {
-    return withDiscoveryProgress(source, run);
+    return run();
   }
   pruneJobs();
   const running = active.get(source);
   if (running)
-    return reply.code(409).send({ message: "Skan tego portalu już trwa.", jobId: running.id });
+    return reply.code(409).send({ message: "Zadanie tego portalu już trwa.", jobId: running.id });
   const job: Job = { id: randomUUID(), source, status: "running" };
   jobs.set(job.id, job);
   active.set(source, job);
-  void withDiscoveryProgress(source, run)
+  void Promise.resolve()
+    .then(run)
     .then(
       (result) => {
         job.result = result;

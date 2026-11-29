@@ -86,14 +86,15 @@ export function OtodomResume({
         {status?.checkpoint && (
           <>
             <strong>
-              Otodom: zapisano stronę {status.checkpoint.nextPage} z {status.checkpoint.endPage}
+              Otodom: następna strona do sprawdzenia to {status.checkpoint.nextPage} z{" "}
+              {status.checkpoint.endPage}
             </strong>
             <p>
               Ostatni zapis: {new Date(status.checkpoint.updatedAt).toLocaleString("pl-PL")}. Możesz
               wrócić tutaj później. Wznowienie dotyczy obecnych filtrów i tylko Otodomu.
             </p>
             <p>
-              Jeśli CAPTCHA nadal występuje, skan ponownie się zatrzyma. Kolejność ofert może się
+              Jeśli Otodom ponownie odmówi dostępu, skan się zatrzyma. Kolejność ofert może się
               zmienić — okresowo sprawdzaj też od początku.
             </p>
           </>

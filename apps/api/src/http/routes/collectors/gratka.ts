@@ -1,4 +1,4 @@
-import { runDiscoveryRequest } from "./discovery-jobs";
+import { runCollectorJob, runDiscoveryRequest } from "./discovery-jobs";
 import type { FastifyInstance } from "fastify";
 import type { Collectors } from "../../../collectors/registry";
 import "../../../config";
@@ -42,17 +42,19 @@ export function registerCollectorsGratkaRoutes(app: FastifyInstance, collectors:
     );
   });
 
-  app.post("/api/collectors/gratka/process-queue", async (request) => {
+  app.post("/api/collectors/gratka/process-queue", async (request, reply) => {
     const body = (request.body ?? {}) as {
       limit?: number;
       concurrency?: number;
       downloadMedia?: boolean;
     };
-    return gratkaCollector.processQueue({
-      limit: body.limit,
-      concurrency: body.concurrency,
-      downloadMedia: body.downloadMedia,
-    });
+    return runCollectorJob(request, reply, "gratka:process-queue", () =>
+      gratkaCollector.processQueue({
+        limit: body.limit,
+        concurrency: body.concurrency,
+        downloadMedia: body.downloadMedia,
+      }),
+    );
   });
 
   app.post("/api/collectors/gratka/retry-failed", async (request) => {

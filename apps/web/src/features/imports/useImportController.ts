@@ -1,5 +1,5 @@
 import { discoveryRange } from "./discovery-range";
-import { discoveryRequest } from "./discovery-request";
+import { collectorJobRequest, discoveryRequest } from "./discovery-request";
 import { queuePollDelay } from "./lib/queue-monitor";
 import { apiFetch } from "../../shared/lib/http";
 import type {
@@ -568,7 +568,7 @@ export function useImportController({
             concurrency: toOptionalNumber(queueConcurrency) ?? 8,
           }),
         }),
-        apiFetch(`${apiBaseUrl}/api/collectors/gratka/process-queue`, {
+        collectorJobRequest(apiFetch, `${apiBaseUrl}/api/collectors/gratka/process-queue`, {
           method: "POST",
           signal: abortController.signal,
           headers: { "Content-Type": "application/json" },
@@ -637,7 +637,9 @@ export function useImportController({
       if (!otodomResponse.ok)
         throw new Error(`Otodom process-queue failed with status ${otodomResponse.status}`);
       if (!gratkaResponse.ok)
-        throw new Error(`Gratka process-queue failed with status ${gratkaResponse.status}`);
+        throw new Error(
+          `Nie udało się potwierdzić wyniku kolejki Gratki (HTTP ${gratkaResponse.status}). Odśwież status ofert.`,
+        );
       if (!olxResponse.ok)
         throw new Error(`OLX process-queue failed with status ${olxResponse.status}`);
       if (!nieruchomosciOnlineResponse.ok)

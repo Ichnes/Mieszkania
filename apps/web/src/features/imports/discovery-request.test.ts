@@ -1,6 +1,34 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { discoveryRequest } from "./discovery-request";
+import { collectorJobRequest, discoveryRequest } from "./discovery-request";
+
+test("Gratka keeps queue counters after a polling timeout and surfaces a failed job", async () => {
+  const counters = { completed: 24, failed: 1, deferred: 2 };
+  for (const failed of [false, true]) {
+    const responses = [
+      Response.json({ jobId: "queue" }, { status: 202 }),
+      new Response(null, { status: 504 }),
+      Response.json(
+        failed
+          ? { status: "error", message: "queue failed" }
+          : { status: "completed", result: counters },
+      ),
+    ];
+    let posts = 0;
+    const result = await collectorJobRequest(
+      async (_url, options) => {
+        if (options?.method === "POST") posts++;
+        return responses.shift()!;
+      },
+      "/api/collectors/gratka/process-queue",
+      { method: "POST" },
+      async () => {},
+    );
+    assert.equal(posts, 1);
+    assert.equal(result.ok, !failed);
+    assert.deepEqual(await result.json(), failed ? { message: "queue failed" } : counters);
+  }
+});
 
 test("long scan polls its job, tolerates a transient 504 and never submits the scan twice", async () => {
   const calls: Array<[string, string | undefined]> = [];
