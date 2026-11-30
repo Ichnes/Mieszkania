@@ -516,15 +516,6 @@
     border-top: 1px solid rgba(23, 32, 42, 0.08);
   }
 
-  .detail-actions {
-    justify-content: stretch;
-  }
-
-  .detail-actions .action-button {
-    flex: 1 1 calc(50% - 4px);
-    justify-content: center;
-  }
-
   .detail-panel .ops-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -597,7 +588,6 @@
   }
 
   .panel-header,
-  .detail-actions,
   .filters-actions,
   .panel-inline-actions,
   .pagination-row {

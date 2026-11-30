@@ -901,10 +901,6 @@
   color: #fff7ed;
 }
 
-.shortlist-active {
-  background: #a94f18;
-}
-
 .action-button:disabled,
 .favorite-star:disabled {
   opacity: 0.6;

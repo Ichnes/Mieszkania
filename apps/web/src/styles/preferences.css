@@ -405,23 +405,6 @@
   letter-spacing: 0;
 }
 
-.detail-actions .action-button.detail-refresh-button {
-  color: #fff;
-  border-color: #125747;
-  background: linear-gradient(135deg, #176b58, #105242);
-  box-shadow: 0 7px 16px rgba(16, 82, 66, 0.2);
-}
-.detail-actions .action-button.detail-refresh-button:hover:not(:disabled) {
-  color: #fff;
-  border-color: #0d4639;
-  background: linear-gradient(135deg, #1b7964, #125b49);
-}
-.detail-actions .action-button.detail-refresh-button:disabled {
-  color: rgba(255, 255, 255, 0.82);
-  background: #4f746b;
-  opacity: 0.72;
-}
-
 .detail-gallery {
   background: var(--surface);
 }

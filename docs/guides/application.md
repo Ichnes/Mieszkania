@@ -499,7 +499,7 @@ nie jest uwzględniana w kalkulatorze.
 
 Na zdjęciu pojawiają się czerwone etykiety **Brak KW** i **Tylko gotówka**, gdy ogłoszenie zawiera odpowiednią informację. W szczegółach odpowiadające im słowa sprzedającego są wyróżnione na czerwono.
 
-W szczegółach przycisk ulubionych jest zawsze widoczny. Rozwiń **Więcej**, aby odświeżyć, porównać, zarchiwizować lub odrzucić ofertę albo dodać ją do kalkulacji kredytowej. Lista i galeria pamiętają ostatnio oglądane zdjęcie danej oferty, także po odświeżeniu karty przeglądarki.
+W nagłówku szczegółów kliknij **Ulubione**, aby zapisać ofertę lub usunąć ją z ulubionych. Wypełniona złota gwiazdka oznacza zapisaną ofertę. Przycisk **Więcej** otwiera menu, z którego możesz odświeżyć, porównać, zarchiwizować lub odrzucić ofertę albo dodać ją do kalkulacji kredytowej. Menu zamkniesz klawiszem `Esc` albo kliknięciem poza nim. Lista i galeria pamiętają ostatnio oglądane zdjęcie danej oferty, także po odświeżeniu karty przeglądarki.
 
 Jeżeli po aktualizacji serwera otwarta karta odwołuje się do starego modułu widoku,
 aplikacja próbuje raz automatycznie się odświeżyć. Przy utrzymującym się błędzie

@@ -217,30 +217,21 @@ body {
   background: #cc7046;
   filter: none;
 }
-:root[data-theme="dark"] .secondary-button,
-:root[data-theme="dark"] .detail-actions .action-button {
+:root[data-theme="dark"] .secondary-button {
   color: #edf3f0;
   border-color: #3a4944;
   background: #17211e;
 }
-:root[data-theme="dark"] .secondary-button:hover:not(:disabled),
-:root[data-theme="dark"] .detail-actions .action-button:hover:not(:disabled) {
+:root[data-theme="dark"] .secondary-button:hover:not(:disabled) {
   color: #fff;
   background: #24302c;
 }
-:root[data-theme="dark"] .detail-actions .action-button:first-child {
-  color: #fff;
-  border-color: #b85f37;
-  background: #b85f37;
-}
-:root[data-theme="dark"] .detail-actions .shortlist-active,
 :root[data-theme="dark"] .workspace-navigation .tab-button.active {
   color: #f2b58f;
   border-color: #68422f;
   background: #302119;
 }
-:root[data-theme="dark"] .danger-button,
-:root[data-theme="dark"] .detail-actions .danger-button {
+:root[data-theme="dark"] .danger-button {
   color: #ffaaa3;
   border-color: #673a37;
   background: #2d1b1a;

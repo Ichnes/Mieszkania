@@ -1,5 +1,7 @@
 # Bieżące zadania
 
+- [x] Szczegóły oferty. „Ulubione” i „Więcej” są obok siebie, a pionowe menu otwiera się bez przesuwania galerii. Wybrana oferta ma wypełnioną złotą gwiazdkę. Na LAN sprawdzono jasny i ciemny motyw przy 1440, 1280, 393 i 320 px, obsługę klawiaturą oraz akcje menu. Zapis ulubionych, dociągnięcie i archiwizację sprawdzono na przechwyconych odpowiedziach API. Przeszły build, typecheck i 175 testów WWW. Zaktualizowano lokalny kontener WWW.
+
 - [x] Import 29.11: zarchiwizowana odpowiedź Otodomu zawierała blokadę CloudFront (403). Przy ponownym sprawdzeniu obu adresów parser odczytał te same 36 ofert. Komunikat wznowienia wskazuje pierwszą stronę do sprawdzenia. Kolejka Gratki z panelu aktualizacji działa w tle i pozwala ponowić odczyt wyniku po przejściowym 504. Przeszły build, 175 testów WWW i 2 testy zadań API. Pełny import na żywo pozostaje niesprawdzony.
 
 - [x] Duplikaty → Ponowne wystawienia → Propozycje: wyższe podglądy z całym kadrem i aktualizacja par w tle. Na LAN przy 393 × 852 px po połączeniu i odrzuceniu testowej pary lista pozostała na 6296 px, a sąsiednie karty pozostały zamontowane. Typecheck i 174 testy WWW przeszły.

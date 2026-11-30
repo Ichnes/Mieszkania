@@ -1312,11 +1312,6 @@
   .listing-image-dots {
     bottom: 30px;
   }
-  .detail-actions .action-button {
-    min-height: 34px;
-    padding: 7px 9px;
-    font-size: 0.8rem;
-  }
 }
 
 @media (max-width: 680px) {

@@ -321,12 +321,6 @@
   margin-bottom: 10px;
   font-size: clamp(1.45rem, 2.2vw, 2.35rem);
 }
-.detail-actions {
-  max-width: 650px;
-}
-.detail-actions .action-button {
-  min-height: 40px;
-}
 .detail-grid {
   grid-template-columns: minmax(0, 2.3fr) minmax(320px, 0.85fr);
   gap: 18px;

@@ -332,14 +332,6 @@
   .detail-grid {
     grid-template-columns: 1fr;
   }
-  .detail-actions {
-    flex-direction: row;
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
-  .detail-actions .action-button {
-    flex: 0 0 auto;
-  }
   .quick-contact-card {
     grid-template-columns: 1fr auto;
   }

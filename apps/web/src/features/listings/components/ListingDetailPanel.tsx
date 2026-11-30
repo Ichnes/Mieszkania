@@ -16,13 +16,10 @@ import type {
   FamilySettings,
 } from "@mieszkania/shared";
 import {
-  Archive,
-  Calculator,
   ChartColumn,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  GitCompareArrows,
   LayoutDashboard,
   Link2,
   Unlink,
@@ -32,7 +29,6 @@ import {
   RotateCcw,
   Star,
   Sparkles,
-  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -67,6 +63,7 @@ import { ExposureFilterCompass } from "../../statistics/ExposureFilterCompass";
 import { ListingOfferNavigation, type OfferNavigation } from "./ListingOfferNavigation";
 import { ListingScorePanel } from "./ListingScorePanel";
 import { ListingAiAssessment } from "./ListingAiAssessment";
+import { ListingDetailActions } from "./ListingDetailActions";
 
 export function ListingDetailPanel(input: {
   settings: FamilySettings;
@@ -588,81 +585,24 @@ export function ListingDetailPanel(input: {
             </div>
             <ListingBadgeRow badges={input.listing.badges} />
           </div>
-          <div className="detail-actions offer-action-menu">
-            <button
-              className={
-                input.listing.isShortlisted
-                  ? "action-button shortlist-active"
-                  : "action-button secondary-button"
-              }
-              onClick={() =>
-                void input.onToggleShortlist(input.listing.id, !input.listing.isShortlisted)
-              }
-              disabled={input.isUpdatingShortlist}
-            >
-              <Star
-                size={16}
-                aria-hidden="true"
-                fill={input.listing.isShortlisted ? "currentColor" : "none"}
-              />{" "}
-              {input.listing.isShortlisted ? "W ulubionych" : "Dodaj do ulubionych"}
-            </button>
-            <details key={input.listing.id}>
-              <summary className="action-button secondary-button">Więcej</summary>
-              <div className="offer-extra-actions">
-                <button
-                  className="action-button secondary-button detail-refresh-button"
-                  type="button"
-                  onClick={() => void input.onRefreshFromSource(input.listing)}
-                  disabled={input.isRefreshingFromSource || !input.listing.canonicalUrl}
-                >
-                  <RefreshCw
-                    size={16}
-                    aria-hidden="true"
-                    className={input.isRefreshingFromSource ? "icon-spin" : ""}
-                  />{" "}
-                  {input.isRefreshingFromSource ? "Dociągam ofertę…" : "Dociągnij ofertę"}
-                </button>
-                <button
-                  className={
-                    input.isCompared
-                      ? "action-button shortlist-active"
-                      : "action-button secondary-button"
-                  }
-                  type="button"
-                  onClick={() => input.onToggleCompare(input.listing.id)}
-                >
-                  <GitCompareArrows size={16} aria-hidden="true" />{" "}
-                  {input.isCompared ? "W porównaniu" : "Porównaj"}
-                </button>
-                <button
-                  className="action-button secondary-button"
-                  type="button"
-                  onClick={() => void input.onArchive(input.listing.id)}
-                  disabled={input.isArchiving}
-                >
-                  <Archive size={16} aria-hidden="true" />{" "}
-                  {input.isArchiving ? "Oznaczanie..." : "Oznacz jako archiwalną"}
-                </button>
-                <button
-                  className="action-button danger-button"
-                  type="button"
-                  onClick={() => setIsDismissConfirmOpen(true)}
-                  disabled={input.isDismissing}
-                >
-                  <Trash2 size={16} aria-hidden="true" />{" "}
-                  {input.isDismissing ? "Odrzucanie..." : "Odrzuć ofertę"}
-                </button>
-                <button
-                  className="action-button secondary-button"
-                  type="button"
-                  onClick={() => input.onAddToMortgage(input.listing)}
-                >
-                  <Calculator size={16} aria-hidden="true" /> Dodaj do kalkulacji kredytowej
-                </button>
-              </div>
-            </details>
-          </div>
+          <ListingDetailActions
+            key={input.listing.id}
+            isShortlisted={input.listing.isShortlisted}
+            isUpdatingShortlist={input.isUpdatingShortlist}
+            isCompared={input.isCompared}
+            canRefresh={Boolean(input.listing.canonicalUrl)}
+            isRefreshing={input.isRefreshingFromSource}
+            isArchiving={input.isArchiving}
+            isDismissing={input.isDismissing}
+            onToggleShortlist={() =>
+              void input.onToggleShortlist(input.listing.id, !input.listing.isShortlisted)
+            }
+            onRefresh={() => void input.onRefreshFromSource(input.listing)}
+            onToggleCompare={() => input.onToggleCompare(input.listing.id)}
+            onAddToMortgage={() => input.onAddToMortgage(input.listing)}
+            onArchive={() => void input.onArchive(input.listing.id)}
+            onDismiss={() => setIsDismissConfirmOpen(true)}
+          />
         </div>
 
         <div className="detail-grid">

@@ -280,11 +280,10 @@
   font-weight: 900;
 }
 
-/* Actions in the offer view form one clear toolbar. */
 .detail-header {
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(460px, 0.95fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
   align-items: start;
   margin: 0 0 14px;
   padding: 18px 20px;
@@ -299,41 +298,6 @@
 }
 .detail-header > * {
   min-width: 0;
-}
-.detail-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-  width: 100%;
-  max-width: none;
-}
-.detail-actions .action-button {
-  width: 100%;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  min-height: 42px;
-  justify-content: flex-start;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  background: var(--surface-muted);
-  font-size: 0.74rem;
-}
-.detail-actions .action-button:first-child {
-  color: #fff;
-  border-color: var(--brand-strong);
-  background: var(--brand-strong);
-}
-.detail-actions .shortlist-active {
-  color: var(--brand-strong);
-  border-color: color-mix(in srgb, var(--brand) 34%, var(--line));
-  background: var(--brand-soft);
-}
-.detail-actions .danger-button {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 28%, var(--line));
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
 }
 .listing-record-id {
   color: var(--ink-soft);
@@ -528,9 +492,6 @@
 }
 
 @media (max-width: 1100px) {
-  .detail-header {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .map-filter-panel {
     grid-template-columns: repeat(3, minmax(120px, 1fr));
   }
@@ -553,15 +514,9 @@
     content: "↓";
   }
   .detail-header {
-    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     padding: 16px;
-  }
-  .detail-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-  }
-  .detail-actions .action-button {
-    flex: initial;
   }
   .map-filter-toggle {
     display: inline-flex;
@@ -630,13 +585,6 @@
   .map-room-filters,
   .map-transit-filters {
     grid-column: 1;
-  }
-  .detail-actions {
-    grid-template-columns: 1fr 1fr;
-  }
-  .detail-actions .action-button {
-    min-height: 44px;
-    font-size: 0.7rem;
   }
   .settings-title-icon {
     width: 40px;
