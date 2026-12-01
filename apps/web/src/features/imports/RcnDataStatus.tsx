@@ -41,8 +41,8 @@ export function RcnDataStatus({ importing }: { importing: boolean }) {
       {status && (
         <p>
           {status.count
-            ? `W bazie: ${status.count.toLocaleString("pl-PL")} transakcji.`
-            : "Brak zapisanych transakcji RCN. Import jest opcjonalny."}
+            ? `Warszawa · ${status.count.toLocaleString("pl-PL")} rekordów RCN.`
+            : "Brak zapisanych rekordów RCN dla Warszawy."}
           {status.updatedAt
             ? ` Ostatni zapis: ${new Date(status.updatedAt).toLocaleDateString("pl-PL")}.`
             : ""}

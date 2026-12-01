@@ -7,7 +7,9 @@ export function registerCollectorsRcnRoutes(app: FastifyInstance, collectors: Co
   const { rcnCollector } = collectors;
   app.get("/api/collectors/rcn/status", async () => {
     const result = await pool.query(
-      "select count(*)::int as count, max(created_at) as updated_at, max(transaction_date)::text as newest from transaction_rcn",
+      `select count(*)::int as count, max(created_at) as updated_at,
+         max(transaction_date)::text as newest
+       from transaction_rcn where city_normalized = 'warszawa'`,
     );
     return {
       count: result.rows[0].count,

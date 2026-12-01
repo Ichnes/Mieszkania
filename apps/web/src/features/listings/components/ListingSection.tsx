@@ -8,6 +8,7 @@ import { buildListingPrimaryLocation } from "../lib/location";
 import { ListingBadgeRow } from "./ListingBadgeRow";
 import { ListingImageSlide } from "./ListingImageSlide";
 import { SunExposureCompass } from "./SunExposureCompass";
+import { ListingRcnReferenceLine } from "./ListingRcnComparison";
 
 export function ListingSection(input: {
   compareIds: string[];
@@ -220,6 +221,9 @@ ${listing.description ?? ""}`).map((condition) => condition.badge),
                     </div>
                   </div>
                 </dl>
+                {listing.rcnReference && (
+                  <ListingRcnReferenceLine reference={listing.rcnReference} />
+                )}
                 {listing.priceSource === "negotiated" ? (
                   <p className="price-origin-note">
                     W ogłoszeniu: {listing.advertisedPriceLabel ?? "brak ceny"}

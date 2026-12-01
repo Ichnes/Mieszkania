@@ -495,6 +495,8 @@ export async function ensureRuntimeSchema() {
     await db.query(`
       alter table transaction_rcn
       add column if not exists street_normalized text;
+      alter table transaction_rcn
+      add column if not exists building_number text;
     `);
 
     await db.query(`
@@ -510,6 +512,8 @@ export async function ensureRuntimeSchema() {
     await db.query(`
       create index if not exists idx_transaction_rcn_city_scope
       on transaction_rcn(city_normalized, district_normalized, street_normalized, transaction_date desc);
+      create index if not exists idx_transaction_rcn_street_market
+      on transaction_rcn(city_normalized, street_normalized, market_type, transaction_date desc);
     `);
     await syncAllDuplicateGroupPrices(db);
   });

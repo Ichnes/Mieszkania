@@ -55,6 +55,7 @@ import { MortgageQuickPreview } from "../../mortgage/MortgageQuickPreview";
 import { createEmptyContactEventDraft, formatContactEvent } from "../lib/contact";
 import { ListingPriceHistory } from "./ListingPriceHistory";
 import { ListingMarketComparison } from "./ListingMarketComparison";
+import { ListingRcnComparison, ListingRcnReferenceLine } from "./ListingRcnComparison";
 import { ListingBadgeRow } from "./ListingBadgeRow";
 import { ListingDescription } from "./ListingDescription";
 import { ListingParcelCard } from "./ListingParcelCard";
@@ -794,11 +795,14 @@ export function ListingDetailPanel(input: {
               />
             )}
             {activeDetailTab === "statistics" && (
-              <ListingMarketComparison
-                key={input.listing.id}
-                id={input.listing.id}
-                acquisitionPrice={input.listing.totalAcquisitionPrice}
-              />
+              <>
+                <ListingRcnComparison comparison={input.listing.rcnComparison} />
+                <ListingMarketComparison
+                  key={input.listing.id}
+                  id={input.listing.id}
+                  acquisitionPrice={input.listing.totalAcquisitionPrice}
+                />
+              </>
             )}
             {activeDetailTab === "duplicates" && (
               <section
@@ -965,6 +969,21 @@ export function ListingDetailPanel(input: {
                     <th>Metraż</th>
                     <td>{input.listing.areaLabel ?? "-"}</td>
                   </tr>
+                  {input.listing.rcnReference && (
+                    <tr>
+                      <th>Transakcje RCN</th>
+                      <td colSpan={3}>
+                        <ListingRcnReferenceLine reference={input.listing.rcnReference} />
+                        <button
+                          className="secondary-button action-button"
+                          type="button"
+                          onClick={() => setActiveDetailTab("statistics")}
+                        >
+                          Pokaż różnice
+                        </button>
+                      </td>
+                    </tr>
+                  )}
                   {Boolean(input.listing.additionalPurchaseCosts?.warnings?.length) && (
                     <tr>
                       <th>Dopłaty do sprawdzenia</th>

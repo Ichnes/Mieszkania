@@ -4,6 +4,7 @@ import { MarketPulse } from "../features/listings/components/AnalysisInsights";
 import { MarketStatsPanel } from "../features/statistics/MarketStatsPanel";
 import { StatsControls } from "../features/statistics/StatsControls";
 import { MarketStatsFilters } from "../features/statistics/types";
+import { CityRcnPrices } from "../features/statistics/CityRcnPrices";
 
 export function StatisticsPage({
   model,
@@ -81,6 +82,7 @@ export function StatisticsPage({
             </p>
           ) : null}
           {marketStats && !marketStatsLoading ? <MarketPulse stats={marketStats} /> : null}
+          <CityRcnPrices />
           <MarketStatsPanel
             stats={marketStats}
             loading={marketStatsLoading}

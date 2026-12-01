@@ -117,6 +117,12 @@ export function ImportPage({
                       ? `Dodano transakcje: ${rcnResult.importedTransactions.toLocaleString("pl-PL")}.`
                       : "Sprawdzono zbiór. Wszystkie pasujące transakcje są już w bazie."}
                   </strong>
+                  {!!rcnResult.enrichedAddresses && (
+                    <p>
+                      Uzupełniono adresy {rcnResult.enrichedAddresses.toLocaleString("pl-PL")}{" "}
+                      transakcji.
+                    </p>
+                  )}
                 </div>
               ) : null}
             </article>

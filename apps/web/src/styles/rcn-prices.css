@@ -1,0 +1,241 @@
+.listing-rcn-reference {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 0.55rem;
+  margin: 0.45rem 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--brand) 24%, var(--line));
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+  color: var(--ink);
+  font-size: 0.88rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.listing-rcn-reference > svg {
+  flex: none;
+  color: var(--brand);
+}
+
+.listing-rcn-reference > span {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.listing-card-content > dl:has(+ .listing-rcn-reference) {
+  margin-bottom: 0;
+}
+
+.listing-card-content .listing-rcn-reference {
+  width: 100%;
+  margin: 0;
+  padding: 0.32rem 0.5rem;
+  font-size: 0.79rem;
+}
+
+.listing-card-content .listing-rcn-reference small {
+  font-size: 0.72rem;
+}
+
+.listing-rcn-reference small,
+.rcn-sample-meta,
+.rcn-sample-note,
+.rcn-price-hero small,
+.rcn-sample-heading small,
+.city-rcn-prices > p {
+  color: var(--ink-soft);
+}
+
+.listing-rcn-comparison {
+  margin-bottom: 1rem;
+}
+
+.rcn-address-samples,
+.rcn-market-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem;
+}
+
+.rcn-address-samples article,
+.rcn-market-tile {
+  --rcn-accent: var(--brand);
+  min-width: 0;
+  padding: clamp(0.75rem, 2vw, 1.15rem);
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--rcn-accent) 9%, transparent),
+    transparent 67%
+  );
+}
+
+.rcn-market-secondary {
+  --rcn-accent: var(--ink-soft);
+}
+
+.rcn-address-samples-sparse {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.rcn-address-samples-sparse .rcn-sample-sparse {
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.rcn-address-samples-sparse .rcn-sample-sparse + .rcn-sample-sparse {
+  border-top: 1px solid var(--line);
+}
+
+.rcn-sample-sparse .rcn-visual-icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+.rcn-sample-sparse .rcn-visual-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rcn-sample-status {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  gap: 0.15rem;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcn-sample-count {
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.35rem;
+  background: var(--surface-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.rcn-sample-note {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+}
+
+.rcn-sample-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rcn-sample-heading h3,
+.rcn-sample-heading h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rcn-visual-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--rcn-accent) 14%, transparent);
+  color: var(--rcn-accent);
+}
+
+.rcn-price-hero {
+  margin: 0.85rem 0 0.65rem;
+}
+
+.rcn-price-hero p {
+  margin: 0 0 0.1rem;
+  line-height: 1.15;
+}
+
+.rcn-price-hero strong {
+  font-size: clamp(1.55rem, 3vw, 2.3rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.rcn-address-samples dl,
+.rcn-market-tile dl {
+  margin: 0;
+}
+
+.rcn-address-samples dl > div,
+.rcn-market-tile dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 0.75rem;
+  padding-block: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+
+.rcn-address-samples dd,
+.rcn-market-tile dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcn-price-above,
+.rcn-price-below {
+  padding-inline: 0.4rem;
+  border-radius: 0.3rem;
+}
+
+.rcn-price-above {
+  background: color-mix(in srgb, #f19342 22%, transparent);
+}
+
+.rcn-price-below {
+  background: color-mix(in srgb, #32b58d 22%, transparent);
+}
+
+.city-rcn-prices {
+  min-width: 0;
+  margin-block: 1rem;
+}
+
+.rcn-market-history {
+  margin-top: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.rcn-market-history summary {
+  cursor: pointer;
+  padding-block: 0.65rem;
+  font-weight: 650;
+}
+
+.city-rcn-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.city-rcn-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.city-rcn-table th,
+.city-rcn-table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}

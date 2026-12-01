@@ -4,8 +4,17 @@
       agregat cenników deweloperskich w kliencie 0.2.0. Porównano wyniki NBP z tabelą
       źródłową i potwierdzono podział transakcji na oba rynki w lokalnym RCN.
       [Wyniki i podgląd porównania](reference/deweloperuch-pilot.md).
-- [ ] Przy wdrożeniu dodać punkt odniesienia NBP dla obu rynków w Statystykach,
-      ustalić kanał aktualizacji oraz sposób oznaczania pokrycia lokalnych danych RCN.
+- [x] Ceny transakcyjne Warszawy. Dodano porównanie NBP i lokalnego RCN dla obu
+      rynków, odniesienie na dashboardzie oraz próbki ulicy i budynku w
+      szczegółach. Uzupełniono historię miejskimi plikami 2024–2026 i porównano
+      identyfikatory z publicznym archiwum Deweloperucha.
+- [x] Odbiór RCN. Sprawdzono próbki budynku i ulicy oraz kompaktowy układ dla
+      próby 0 i 1 transakcji przy szerokościach 1440, 1024 i 390 px.
+      Typecheck i build przeszły. Testy API 389 zaliczonych, 20 pominiętych.
+      Testy WWW 175 zaliczonych. Ponowny import tego samego pliku RCN nie
+      dodał rekordów ani nie zmienił adresów.
+- [ ] Ustalić aktualizację serii NBP i skalibrować użycie cen transakcyjnych
+      przy ocenie wartości. [Propozycja dla trzech ocen](reference/deweloperuch-pilot.md#zastosowanie-przy-ocenie-ofert).
 
 - [x] Szczegóły oferty. „Ulubione” i „Więcej” są obok siebie, a pionowe menu otwiera się bez przesuwania galerii. Wybrana oferta ma wypełnioną złotą gwiazdkę. Na LAN sprawdzono jasny i ciemny motyw przy 1440, 1280, 393 i 320 px, obsługę klawiaturą oraz akcje menu. Zapis ulubionych, dociągnięcie i archiwizację sprawdzono na przechwyconych odpowiedziach API. Przeszły build, typecheck i 175 testów WWW. Zaktualizowano lokalny kontener WWW.
 

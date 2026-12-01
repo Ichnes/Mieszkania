@@ -78,6 +78,7 @@ import {
 } from "./listing-title-location";
 import { getListingViewing } from "./listing-viewings";
 import { getEarlierPublications } from "./earlier-publications";
+import { chooseRcnReference, getRcnComparisons } from "../market/rcn-comparison";
 
 const representativeRelistingJoin = `
   left join lateral (
@@ -112,6 +113,7 @@ type ListingRow = {
   source_contact_phone: string | null;
   price_amount: string | null;
   price_per_sqm: string | null;
+  market_type?: "primary" | "secondary";
   area_sqm: string | null;
   rooms: string | null;
   floor: number | null;
@@ -619,6 +621,7 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
           l.source_contact_phone,
           l.price_amount::text,
           l.price_per_sqm::text,
+          l.market_type,
           l.area_sqm::text,
           l.rooms::text,
           l.floor,
@@ -728,6 +731,8 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
       imageUrls,
       undefined,
     );
+    const rcnComparison = (await getRcnComparisons(db, [rcnListing(detail, row)])).get(listingId);
+    detail.rcnReference = chooseRcnReference(rcnComparison);
     commuteRouteCache.prepare([detail], settings.workplaces);
     detail.scoringCommutes = commuteRouteCache.read(detail, settings.workplaces);
     const discrepancies = descriptionDiscrepancies(detail, row.description ?? "");
@@ -769,6 +774,7 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
         snapshotPayload,
       }),
       rcnTransactions: [],
+      rcnComparison,
       priceHistory: priceHistoryResult.rows.map((event) => ({
         eventType: event.event_type,
         sourceLabel: event.source_label ?? undefined,
@@ -1173,6 +1179,7 @@ async function getListingsPageByScope(
           l.source_contact_phone,
           l.price_amount::text,
           l.price_per_sqm::text,
+          l.market_type,
           l.area_sqm::text,
           l.rooms::text,
           l.floor,
@@ -1336,6 +1343,11 @@ async function getListingsPageByScope(
       return isDreamSort ? { ...item, dreamScore: dreamScores.get(row.id) } : item;
     });
 
+    const rcnComparisons = await getRcnComparisons(
+      db,
+      items.map((item, index) => rcnListing(item, pageRows[index])),
+    );
+    for (const item of items) item.rcnReference = chooseRcnReference(rcnComparisons.get(item.id));
     measure("page-summaries");
     return { total, items, commutesPending: commuteRouteCache.pending };
   });
@@ -1599,6 +1611,19 @@ function decodeListingRow(row: ListingRow): ListingRow {
     district: row.district ? decodeListingText(row.district) : row.district,
     neighborhood: row.neighborhood ? decodeListingText(row.neighborhood) : row.neighborhood,
     address_text: row.address_text ? decodeListingText(row.address_text) : row.address_text,
+  };
+}
+
+function rcnListing(item: ListingSummary, row: ListingRow) {
+  const personalPrice = Number(row.manual_asking_price_override);
+  const advertised = Number(row.price_amount);
+  return {
+    id: item.id,
+    city: item.city,
+    street: item.street,
+    areaSqm: Number(row.area_sqm),
+    market: row.market_type,
+    offerPrice: personalPrice > 0 ? personalPrice : advertised > 0 ? advertised : undefined,
   };
 }
 

@@ -239,6 +239,7 @@ create table transaction_rcn (
   district_normalized text,
   street text,
   street_normalized text,
+  building_number text,
   latitude numeric(9,6),
   longitude numeric(9,6),
   property_type text not null,
@@ -254,6 +255,7 @@ create table transaction_rcn (
 
 create index idx_transaction_rcn_city_date on transaction_rcn(city, transaction_date desc);
 create index idx_transaction_rcn_city_scope on transaction_rcn(city_normalized, district_normalized, street_normalized, transaction_date desc);
+create index idx_transaction_rcn_street_market on transaction_rcn(city_normalized, street_normalized, market_type, transaction_date desc);
 
 create table alert_rules (
   id uuid primary key default gen_random_uuid(),

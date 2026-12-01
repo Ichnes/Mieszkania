@@ -356,6 +356,9 @@ export type ListingContactEvent = {
   createdAt: string;
 };
 
+import type { RcnListingComparison, RcnListingReference } from "./rcn-comparison.js";
+export * from "./rcn-comparison.js";
+
 export type ListingSummary = {
   scoringCommutes?: Array<{
     key: string;
@@ -424,6 +427,7 @@ export type ListingSummary = {
   totalAcquisitionPrice?: number;
   totalAcquisitionPricePerSqm?: number;
   rcnDeltaLabel: string;
+  rcnReference?: RcnListingReference;
   priceChangePercent: number;
   relisting?: {
     previousListingId: string;
@@ -510,6 +514,7 @@ export type ListingDetail = ListingSummary & {
   yearBuilt?: number;
   features: ListingFeature[];
   rcnTransactions: RcnComparableTransaction[];
+  rcnComparison?: RcnListingComparison;
   priceHistory: Array<{
     sourceLabel?: string;
     sourceUrl?: string;
@@ -732,6 +737,7 @@ export type RcnImportResponse = {
   scope: string;
   checkedPowiatCount: number;
   importedTransactions: number;
+  enrichedAddresses?: number;
   powiats: Array<{
     key: string;
     label: string;

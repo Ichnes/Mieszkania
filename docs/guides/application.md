@@ -148,9 +148,20 @@ sprzedawcy są oznaczane w uzasadnieniach. Przygotowanie/import partii opisuje
 
 ### Zasady dotychczasowej punktacji
 
-Lista, ekran startowy i szczegóły nie porównują automatycznie ofert z RCN ani
-nie pobierają pobliskich transakcji. Import i zapisane dane RCN pozostają dostępne
-osobno; nie są potrzebne do przeglądania ani oceny mieszkań.
+Na kartach warszawskich ofert kafelek **RCN średnio** jest pod wierszem z ceną
+za m², pokojami i piętrem. Pokazuje średnią cenę transakcyjną
+za m² przeliczoną na metraż oferty. Karta używa próbki z budynku, jeśli są
+co najmniej trzy transakcje. Przy mniejszej próbie sprawdza ulicę. W szczegółach
+przycisk **Pokaż różnice** prowadzi do zakładki **Statystyki**, gdzie widać
+liczebność próby, średnią, medianę, datę ostatniej transakcji oraz różnicę w zł
+i procentach względem ceny samego mieszkania.
+
+Dopasowanie obejmuje ten sam typ rynku, transakcje z ostatnich 24 miesięcy i
+metraż w granicach ±20% od oferty. Średnia pojawia się od trzech transakcji.
+W ogólnych **Statystykach** kafle obu rynków pokazują średnie NBP i miejski RCN,
+a **Porównaj kwartały** rozwija historię. Próba kwartalna poniżej 100 transakcji
+otrzymuje oznaczenie małej próby. Dane RCN na kartach i w szczegółach pochodzą
+z lokalnego importu.
 
 W szczegółach oferty otwórz zakładkę **Ocena**. Tabela pokazuje każde
 kryterium, zdobyte punkty, jego udział w mianowniku oraz dane/powód oceny.
@@ -322,7 +333,9 @@ W sekcji **Pierwsze uruchomienie** zobaczysz, czy katalog ulic jest już dostęp
 pozwala go odświeżyć. Pobieranie może potrwać kilka minut. Import aktualizuje istniejące
 odcinki, więc ponowne uruchomienie nie tworzy ich duplikatów.
 Poniżej dodasz pojedynczą ofertę z dowolnego obsługiwanego portalu lub dane cen RCN.
-**Uruchom import RCN** pobiera najnowszy datowany plik ZIP/GML z [portalu m.st. Warszawy](https://architektura.um.warszawa.pl/udostepniane-dane-rcn1).
+**Uruchom import RCN** pobiera najnowszy datowany plik ZIP/GML i uzupełnia numery
+budynków w pasujących rekordach. Pliki roczne użyte do uzupełnienia historii
+udostępnia urząd miasta. [Portal m.st. Warszawy](https://architektura.um.warszawa.pl/udostepniane-dane-rcn1)
 Import porównuje identyfikatory transakcji i lokali z lokalną bazą. Panel pokazuje liczbę
 zapisanych transakcji, datę ostatniego dodania oraz datę najnowszego aktu dla
 porównywalnego mieszkania. Uwzględnia lokale mieszkalne z podaną własną ceną,

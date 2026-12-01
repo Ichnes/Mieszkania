@@ -65,3 +65,34 @@ deweloperuch stats government warszawa nbp_prices --periods 4 --json
 deweloperuch stats transactions warszawa --granularity quarter --periods 4 --json
 deweloperuch stats transactions warszawa --granularity month --periods 4 --json
 ```
+
+## Sprawdzenie pełnych plików RCN i wdrożenie lokalne
+
+Publiczny plik Warszawy z repozytorium Deweloperucha zawierał 13 201 rekordów
+lokali oznaczonych jako pierwotne. Po tych samych filtrach co przy imporcie
+miejskim uzyskano 13 135 transakcji, z najnowszym aktem 11 sierpnia 2025.
+Po uzupełnieniu historii z oficjalnych plików Warszawy za lata 2024–2026
+znaleziono 13 133 z tych samych par transakcja–lokal w bazie. Dwie różnice
+identyfikatorów dotyczą IV kwartału 2023. Miejski materiał ma oba typy rynku i
+sięga 14 sierpnia 2026. Plik za 2026 zawiera 45
+zakwalifikowanych mieszkań z III kwartału, licząc oba rynki.
+[Archiwum Deweloperucha, CC0](https://github.com/deweloperuch/rejestr-cen-nieruchomosci/tree/42e31fca8cb08d74e820f5288da9cc880b1fac21/data/warszawa) ·
+[Pliki m.st. Warszawy](https://architektura.um.warszawa.pl/udostepniane-dane-rcn1)
+
+Dashboard i szczegóły korzystają z lokalnych transakcji dopasowanych do metrażu,
+rynku i adresu. W Statystykach średnie NBP i RCN mają wspólne kwartały.
+Wdrożenie zawiera odczyt NBP z 1 grudnia 2026.
+
+## Zastosowanie przy ocenie ofert
+
+- **Value Score** mierzy dziś pozycję ceny wśród aktualnych ogłoszeń. Drugi
+  odczyt może pokazać pozycję względem transakcji w budynku lub na ulicy, z
+  liczebnością, kwartylami i datą ostatniego aktu. Przed włączeniem do punktacji
+  trzeba sprawdzić, przy jakiej liczebności i świeżości wynik jest stabilny.
+- **Negotiation Score** opisuje zachowanie sprzedającego: wiek ogłoszenia,
+  obniżki i ponowne wystawienie. Różnica względem RCN może zasilać propozycję
+  argumentu cenowego. Wysoka cena przy świeżo wystawionej ofercie daje inny
+  kontekst niż ta sama różnica po kilku obniżkach.
+- **Buyer Power Index** opisuje segment rynku. Kwartalna dynamika i liczebność
+  transakcji w RCN mogą później potwierdzać trendy mierzone na portalach.
+  Porównywalność okresów zależy od opóźnienia rejestracji aktów w RCN.

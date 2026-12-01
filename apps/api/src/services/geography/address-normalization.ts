@@ -197,6 +197,21 @@ export function normalizeWarsawStreetAddress(value?: string | null) {
   return normalizeWarsawStreetCandidate(candidate);
 }
 
+export function normalizeBuildingNumber(value?: string | null) {
+  const number = value?.trim().toLowerCase().replace(/\s+/g, "");
+  return number && /^\d+[a-z]?(?:[/-]\d+[a-z]?)?$/.test(number) ? number : null;
+}
+
+export function splitStreetAndBuilding(value: string) {
+  const street = sanitizeStreetCandidate(value);
+  if (!street) return null;
+  if (importedStreetNames.has(streetCatalogKey(street))) return { name: street };
+  const suffix = street.match(/\s+(\d+[a-z]?(?:[/-]\d+[a-z]?)?)$/iu);
+  return suffix
+    ? { name: street.slice(0, suffix.index), building: normalizeBuildingNumber(suffix[1]) }
+    : { name: street };
+}
+
 export function sanitizeWarsawAddressText(
   value?: string | null,
   context?: { district?: string | null; neighborhood?: string | null; city?: string | null },
