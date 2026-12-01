@@ -33,8 +33,9 @@ const comparableFlats = `t.city_normalized = 'warszawa'
   and t.market_type = l.market
   and t.property_type in ('lokal mieszkalny','mieszkalna')
   and t.transaction_date between current_date - make_interval(months => $2) and current_date
-  and t.area_sqm between l."areaSqm" * (1 - $3::numeric) and l."areaSqm" * (1 + $3::numeric)
   and t.price_per_sqm between 3000 and 50000`;
+
+const similarArea = `t.area_sqm between l."areaSqm" * (1 - $3::numeric) and l."areaSqm" * (1 + $3::numeric)`;
 
 const isComparableListing = (listing: Listing) =>
   normalizePolish(listing.city) === "warszawa" && Boolean(listing.market) && listing.areaSqm > 0;
@@ -72,18 +73,21 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
       cross join lateral (
         select jsonb_build_object(
           'count', count(*),
+          'similarAreaCount', count(*) filter (where similar_area),
           'averagePricePerSqm', avg(price_per_sqm),
           'medianPricePerSqm', percentile_cont(0.5) within group (order by price_per_sqm),
           'latestTransaction', max(transaction_date)
         ) as street_sample,
         jsonb_build_object(
           'count', count(*) filter (where same_building),
+          'similarAreaCount', count(*) filter (where same_building and similar_area),
           'averagePricePerSqm', avg(price_per_sqm) filter (where same_building),
           'medianPricePerSqm', percentile_cont(0.5) within group (order by price_per_sqm) filter (where same_building),
           'latestTransaction', max(transaction_date) filter (where same_building)
         ) as building_sample
         from (
-          select t.price_per_sqm, t.transaction_date, t.building_number = l."buildingNumber" as same_building
+          select t.price_per_sqm, t.transaction_date, t.building_number = l."buildingNumber" as same_building,
+            (${similarArea}) as similar_area
           from transaction_rcn t
           where ${comparableFlats}
             and t.street_normalized = l."streetKey"
@@ -109,16 +113,14 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
   return comparisons;
 }
 
-export function chooseRcnReference(
+export function getRcnStreetReference(
   comparison?: RcnListingComparison,
-  preferBuilding = true,
 ): RcnListingReference | undefined {
   if (!comparison) return;
-  const useBuilding = preferBuilding && (comparison.buildingSample?.count ?? 0) >= rcnMinimumSample;
-  const sample = useBuilding ? comparison.buildingSample : comparison.streetSample;
-  if (!sample || sample.count < rcnMinimumSample || sample.averagePricePerSqm == null) return;
+  const sample = comparison.streetSample;
+  if (sample.count < rcnMinimumSample || sample.averagePricePerSqm == null) return;
   return {
-    scope: useBuilding ? "building" : "street",
+    scope: "street",
     count: sample.count,
     averagePricePerSqm: sample.averagePricePerSqm,
     estimatedPrice: Math.round(sample.averagePricePerSqm * comparison.areaSqm),
@@ -133,23 +135,23 @@ export async function getRcnRadiusReferences(db: Pool, listings: Listing[], radi
   const { rows } = await db.query<{ id: string; count: number; average: number | null }>(
     `select l.id, sample.count, sample.average
      from jsonb_to_recordset($1::jsonb) as l(
-       id text, market market_type, "areaSqm" numeric, latitude numeric, longitude numeric
+       id text, market market_type, latitude numeric, longitude numeric
      )
      cross join lateral (
        select count(*)::int as count, avg(t.price_per_sqm)::double precision as average
        from transaction_rcn t
        where ${comparableFlats}
-         and t.latitude between l.latitude - $4::numeric / 110000 and l.latitude + $4::numeric / 110000
+         and t.latitude between l.latitude - $3::numeric / 110000 and l.latitude + $3::numeric / 110000
          and t.longitude between
-           l.longitude - $4::numeric / (110000 * cos(radians(l.latitude))::numeric) and
-           l.longitude + $4::numeric / (110000 * cos(radians(l.latitude))::numeric)
+           l.longitude - $3::numeric / (110000 * cos(radians(l.latitude))::numeric) and
+           l.longitude + $3::numeric / (110000 * cos(radians(l.latitude))::numeric)
          and (
            power(sin(radians(t.latitude - l.latitude) / 2), 2)
            + cos(radians(l.latitude)) * cos(radians(t.latitude))
              * power(sin(radians(t.longitude - l.longitude) / 2), 2)
-         ) <= power(sin($4::double precision / (2 * 6371008.8)), 2)
+         ) <= power(sin($3::double precision / (2 * 6371008.8)), 2)
      ) sample`,
-    [JSON.stringify(candidates), rcnLookbackMonths, rcnAreaTolerance, radiusMeters],
+    [JSON.stringify(candidates), rcnLookbackMonths, radiusMeters],
   );
   const samples = new Map(rows.map((row) => [row.id, row]));
   for (const listing of candidates) {

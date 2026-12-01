@@ -155,11 +155,13 @@ ulicę lub promień 50, 100, 200 albo 500 m od pinezki oferty i użyj **Filtruj*
 Domyślnie działa ta sama ulica. Kafelek wskazuje wybrany promień, liczebność
 próby i informację o przybliżonej pinezce, jeśli lokalizacja jest przybliżona.
 W szczegółach przycisk **Pokaż różnice** prowadzi do zakładki **Statystyki**, gdzie widać
-liczebność próby, średnią, medianę, datę ostatniej transakcji oraz różnicę w zł
-i procentach względem ceny samego mieszkania.
+liczbę transakcji w budynku i na ulicy, średnią, medianę, datę ostatniej transakcji
+oraz różnicę w zł i procentach względem ceny samego mieszkania. Liczba mieszkań
+o podobnym metrażu jest widoczna także od razu przy cenie w **Przeglądzie**.
 
-Dopasowanie obejmuje ten sam typ rynku, transakcje z ostatnich 24 miesięcy i
-metraż w granicach ±20% od oferty. Średnia pojawia się od trzech transakcji.
+Dopasowanie obejmuje ten sam typ rynku i transakcje z ostatnich 24 miesięcy.
+Średnia obejmuje wszystkie metraże w wybranym zakresie i pojawia się od trzech
+transakcji. Licznik podobnych metraży używa granicy ±20% od metrażu oferty.
 W ogólnych **Statystykach** kafle obu rynków pokazują średnie NBP i miejski RCN,
 a **Porównaj kwartały** rozwija historię. Próba kwartalna poniżej 100 transakcji
 otrzymuje oznaczenie małej próby. Dane RCN na kartach i w szczegółach pochodzą

@@ -18,12 +18,7 @@ const transactionPlural = new Intl.PluralRules("pl-PL");
 
 export function ListingRcnReferenceLine({ reference }: { reference: RcnListingReference }) {
   const { estimatedPrice, averagePricePerSqm, count } = reference;
-  const scope =
-    reference.scope === "radius"
-      ? `${reference.radiusMeters} m`
-      : reference.scope === "building"
-        ? "budynek"
-        : "ulica";
+  const scope = reference.scope === "radius" ? `${reference.radiusMeters} m` : "ulica";
   const context = [
     averagePricePerSqm != null && `${formatPln(averagePricePerSqm)}/m²`,
     count == null ? "brak pinezki" : `${count} trans.`,
@@ -43,6 +38,27 @@ export function ListingRcnReferenceLine({ reference }: { reference: RcnListingRe
   );
 }
 
+export function ListingRcnOverview({
+  comparison,
+  reference,
+}: {
+  comparison?: RcnListingComparison;
+  reference?: RcnListingReference;
+}) {
+  const sample = comparison?.buildingSample ?? comparison?.streetSample;
+  return (
+    <>
+      {reference && <ListingRcnReferenceLine reference={reference} />}
+      {sample?.similarAreaCount != null && (
+        <small className="rcn-overview-count">
+          Podobny metraż ±{rcnAreaTolerance * 100}% · {sample.similarAreaCount} z {sample.count}{" "}
+          {comparison?.buildingSample ? "w budynku" : "na ulicy"}
+        </small>
+      )}
+    </>
+  );
+}
+
 export function ListingRcnComparison({ comparison }: { comparison?: RcnListingComparison }) {
   const streetCount = comparison?.streetSample.count ?? 0;
   const buildingCount = comparison?.buildingSample?.count;
@@ -54,8 +70,8 @@ export function ListingRcnComparison({ comparison }: { comparison?: RcnListingCo
       {comparison ? (
         <>
           <p>
-            Rynek {comparison.market === "primary" ? "pierwotny" : "wtórny"} · metraż ±
-            {rcnAreaTolerance * 100}% · ostatnie {rcnLookbackMonths} mies.
+            Rynek {comparison.market === "primary" ? "pierwotny" : "wtórny"} · ostatnie{" "}
+            {rcnLookbackMonths} mies.
           </p>
           <div
             className={
@@ -107,6 +123,7 @@ function AddressSample({
   const Icon = scope === "building" ? Building2 : MapPin;
   const plural = transactionPlural.select(sample.count);
   const count = `${sample.count} ${plural === "one" ? "transakcja" : plural === "few" ? "transakcje" : "transakcji"}`;
+  const areaLabel = `Podobny metraż ±${rcnAreaTolerance * 100}%`;
   const latest = sample.latestTransaction ? formatPlanningDate(sample.latestTransaction) : null;
   return (
     <article className={estimated == null ? "rcn-sample-sparse" : undefined}>
@@ -121,6 +138,11 @@ function AddressSample({
         {estimated == null && (
           <div className="rcn-sample-status">
             <span className="rcn-sample-count">{count}</span>
+            {sample.similarAreaCount != null && (
+              <small>
+                {areaLabel} · {sample.similarAreaCount}
+              </small>
+            )}
             {latest && <small>{latest}</small>}
           </div>
         )}
@@ -139,6 +161,12 @@ function AddressSample({
             <small>Średnia transakcyjna</small>
           </div>
           <dl>
+            {sample.similarAreaCount != null && (
+              <div>
+                <dt>{areaLabel}</dt>
+                <dd>{sample.similarAreaCount}</dd>
+              </div>
+            )}
             {sample.medianPricePerSqm != null && (
               <div>
                 <dt>Mediana za m²</dt>

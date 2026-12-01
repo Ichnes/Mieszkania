@@ -79,8 +79,9 @@ zakwalifikowanych mieszkań z III kwartału, licząc oba rynki.
 [Archiwum Deweloperucha, CC0](https://github.com/deweloperuch/rejestr-cen-nieruchomosci/tree/42e31fca8cb08d74e820f5288da9cc880b1fac21/data/warszawa) ·
 [Pliki m.st. Warszawy](https://architektura.um.warszawa.pl/udostepniane-dane-rcn1)
 
-Dashboard i szczegóły korzystają z lokalnych transakcji dopasowanych do metrażu,
-rynku i adresu. W Statystykach średnie NBP i RCN mają wspólne kwartały.
+Dashboard korzysta z transakcji z ulicy lub wybranego promienia, z tego samego
+typu rynku. W szczegółach widać też liczbę transakcji o podobnym metrażu.
+W Statystykach średnie NBP i RCN mają wspólne kwartały.
 Wdrożenie zawiera odczyt NBP z 1 grudnia 2026.
 
 ## Zastosowanie przy ocenie ofert

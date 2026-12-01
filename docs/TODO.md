@@ -18,6 +18,12 @@
       Sprawdzono rosnące próby dla czterech promieni, zapis wybranego zakresu
       i odstęp nad kafelkiem przy 1440, 1024 i 390 px. Typecheck, build,
       389 testów API i 176 testów WWW przeszły. Pominięto 20 testów API.
+- [x] Sprawdzono adres z zerową próbą w szczegółach. Miejski RCN i karta
+      Deweloperucha miały taką samą liczbę transakcji za 2024–2026. Średnia
+      na kartach obejmuje wszystkie metraże z ulicy lub wybranego promienia.
+      Przegląd i Statystyki pokazują, ile transakcji mieści się w granicy ±20%.
+      Sprawdzono rzeczywistą ofertę, cztery promienie i widok przy 1440, 1024
+      oraz 390 px. Build i testy przeszły.
 - [ ] Ustalić aktualizację serii NBP i skalibrować użycie cen transakcyjnych
       przy ocenie wartości. [Propozycja dla trzech ocen](reference/deweloperuch-pilot.md#zastosowanie-przy-ocenie-ofert).
 

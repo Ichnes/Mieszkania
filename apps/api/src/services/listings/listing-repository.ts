@@ -79,7 +79,7 @@ import {
 import { getListingViewing } from "./listing-viewings";
 import { getEarlierPublications } from "./earlier-publications";
 import {
-  chooseRcnReference,
+  getRcnStreetReference,
   getRcnComparisons,
   getRcnRadiusReferences,
 } from "../market/rcn-comparison";
@@ -736,7 +736,7 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
       undefined,
     );
     const rcnComparison = (await getRcnComparisons(db, [rcnListing(detail, row)])).get(listingId);
-    detail.rcnReference = chooseRcnReference(rcnComparison);
+    detail.rcnReference = getRcnStreetReference(rcnComparison);
     commuteRouteCache.prepare([detail], settings.workplaces);
     detail.scoringCommutes = commuteRouteCache.read(detail, settings.workplaces);
     const discrepancies = descriptionDiscrepancies(detail, row.description ?? "");
@@ -1354,10 +1354,7 @@ async function getListingsPageByScope(
     } else {
       const comparisons = await getRcnComparisons(db, rcnListings);
       for (const item of items) {
-        item.rcnReference = chooseRcnReference(
-          comparisons.get(item.id),
-          filters.rcnScope !== "street",
-        );
+        item.rcnReference = getRcnStreetReference(comparisons.get(item.id));
       }
     }
     measure("page-summaries");

@@ -42,12 +42,18 @@
 }
 
 .listing-rcn-reference small,
+.rcn-overview-count,
 .rcn-sample-meta,
 .rcn-sample-note,
 .rcn-price-hero small,
 .rcn-sample-heading small,
 .city-rcn-prices > p {
   color: var(--ink-soft);
+}
+
+.rcn-overview-count {
+  display: block;
+  margin-block: 0.25rem 0.5rem;
 }
 
 .listing-rcn-comparison {

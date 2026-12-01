@@ -14,6 +14,7 @@ export type RcnMarket = "primary" | "secondary";
 
 export type RcnPriceSample = {
   count: number;
+  similarAreaCount?: number;
   averagePricePerSqm: number | null;
   medianPricePerSqm: number | null;
   latestTransaction: string | null;
@@ -31,7 +32,7 @@ export type RcnListingComparison = {
 
 export type RcnListingReference =
   | {
-      scope: "building" | "street";
+      scope: "street";
       count: number;
       averagePricePerSqm: number;
       estimatedPrice: number;

@@ -55,7 +55,7 @@ import { MortgageQuickPreview } from "../../mortgage/MortgageQuickPreview";
 import { createEmptyContactEventDraft, formatContactEvent } from "../lib/contact";
 import { ListingPriceHistory } from "./ListingPriceHistory";
 import { ListingMarketComparison } from "./ListingMarketComparison";
-import { ListingRcnComparison, ListingRcnReferenceLine } from "./ListingRcnComparison";
+import { ListingRcnComparison, ListingRcnOverview } from "./ListingRcnComparison";
 import { ListingBadgeRow } from "./ListingBadgeRow";
 import { ListingDescription } from "./ListingDescription";
 import { ListingParcelCard } from "./ListingParcelCard";
@@ -969,11 +969,14 @@ export function ListingDetailPanel(input: {
                     <th>Metraż</th>
                     <td>{input.listing.areaLabel ?? "-"}</td>
                   </tr>
-                  {input.listing.rcnReference && (
+                  {(input.listing.rcnReference || input.listing.rcnComparison) && (
                     <tr>
                       <th>Transakcje RCN</th>
                       <td colSpan={3}>
-                        <ListingRcnReferenceLine reference={input.listing.rcnReference} />
+                        <ListingRcnOverview
+                          comparison={input.listing.rcnComparison}
+                          reference={input.listing.rcnReference}
+                        />
                         <button
                           className="secondary-button action-button"
                           type="button"
