@@ -1,5 +1,6 @@
 export const rcnMinimumSample = 3;
 export const rcnLookbackMonths = 24;
+export type RcnPeriodMonths = 12 | 24;
 export const rcnAreaTolerance = 0.2;
 export const rcnRadii = ["50", "100", "200", "500"] as const;
 export type RcnRadius = (typeof rcnRadii)[number];
@@ -15,6 +16,7 @@ export type RcnMarket = "primary" | "secondary";
 export type RcnPriceSample = {
   count: number;
   similarAreaCount?: number;
+  similarAreaAveragePricePerSqm?: number | null;
   averagePricePerSqm: number | null;
   medianPricePerSqm: number | null;
   latestTransaction: string | null;
@@ -26,6 +28,7 @@ export type RcnListingComparison = {
   areaSqm: number;
   offerPrice?: number;
   market: RcnMarket;
+  months?: RcnPeriodMonths;
   streetSample: RcnPriceSample;
   buildingSample?: RcnPriceSample;
 };
@@ -53,4 +56,9 @@ export type RcnCityMarketRow = {
   nbpTransaction: number;
   rcnCount: number;
   rcnAverage: number | null;
+};
+
+export type RcnListingStatistics = {
+  comparison?: RcnListingComparison;
+  reference?: RcnListingReference;
 };

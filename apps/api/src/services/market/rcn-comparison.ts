@@ -6,6 +6,7 @@ import {
   type RcnListingComparison,
   type RcnListingReference,
   type RcnMarket,
+  type RcnPeriodMonths,
   type RcnPriceSample,
   type RcnRadius,
 } from "@mieszkania/shared";
@@ -40,7 +41,11 @@ const similarArea = `t.area_sqm between l."areaSqm" * (1 - $3::numeric) and l."a
 const isComparableListing = (listing: Listing) =>
   normalizePolish(listing.city) === "warszawa" && Boolean(listing.market) && listing.areaSqm > 0;
 
-export async function getRcnComparisons(db: Pool, listings: Listing[]) {
+export async function getRcnComparisons(
+  db: Pool,
+  listings: Listing[],
+  months: RcnPeriodMonths = rcnLookbackMonths,
+) {
   const candidates = listings.flatMap((listing) => {
     if (!isComparableListing(listing) || !listing.street || !listing.market) return [];
     const address = splitStreetAndBuilding(listing.street);
@@ -74,6 +79,7 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
         select jsonb_build_object(
           'count', count(*),
           'similarAreaCount', count(*) filter (where similar_area),
+          'similarAreaAveragePricePerSqm', avg(price_per_sqm) filter (where similar_area),
           'averagePricePerSqm', avg(price_per_sqm),
           'medianPricePerSqm', percentile_cont(0.5) within group (order by price_per_sqm),
           'latestTransaction', max(transaction_date)
@@ -81,6 +87,7 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
         jsonb_build_object(
           'count', count(*) filter (where same_building),
           'similarAreaCount', count(*) filter (where same_building and similar_area),
+          'similarAreaAveragePricePerSqm', avg(price_per_sqm) filter (where same_building and similar_area),
           'averagePricePerSqm', avg(price_per_sqm) filter (where same_building),
           'medianPricePerSqm', percentile_cont(0.5) within group (order by price_per_sqm) filter (where same_building),
           'latestTransaction', max(transaction_date) filter (where same_building)
@@ -94,7 +101,7 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
             and trim(regexp_replace(t.street, '[^0-9]+', ' ', 'g')) = l."streetNumbers"
         ) matched
       ) sample`,
-    [JSON.stringify(candidates), rcnLookbackMonths, rcnAreaTolerance],
+    [JSON.stringify(candidates), months, rcnAreaTolerance],
   );
   const samples = new Map(rows.map((row) => [row.id, row]));
   for (const { id, street, buildingNumber, areaSqm, offerPrice, market } of candidates) {
@@ -106,6 +113,7 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
       areaSqm,
       offerPrice,
       market,
+      months,
       streetSample: row.street_sample,
       buildingSample: buildingNumber ? row.building_sample : undefined,
     });

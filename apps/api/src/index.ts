@@ -26,10 +26,10 @@ process.on("unhandledRejection", (error) =>
 async function start() {
   try {
     await initializeDatabase();
-    const streets = await pool.query<{ name: string }>(
-      "select distinct name from streets where city = 'Warszawa'",
+    const streets = await pool.query<{ name: string; district: string | null }>(
+      "select distinct name, district from streets where city = 'Warszawa'",
     );
-    registerWarsawStreetNames(streets.rows.map((street) => street.name));
+    registerWarsawStreetNames(streets.rows);
     await automation.initialize();
     let timer: ReturnType<typeof setInterval> | undefined;
     app.addHook("onClose", async () => clearInterval(timer));

@@ -68,13 +68,20 @@ export function sanitizeStreetCandidate(value?: string | null) {
     .replace(/[.:-]+$/, "")
     .trim();
 
-  if (street.length < 2 || street.length > 80 || street.split(/\s+/).length > 8) return null;
+  if (
+    street.length < 2 ||
+    street.length > 80 ||
+    street.split(/\s+/).length > 8 ||
+    isNonAddressPhrase(street)
+  )
+    return null;
   return street;
 }
 
 const knownWarsawStreetNames = new Map<string, string>(
   [
     "Batalionów Chłopskich",
+    "Begonii",
     "Bokserska",
     "Czerska",
     "Chęcińska",
@@ -94,6 +101,7 @@ const knownWarsawStreetNames = new Map<string, string>(
     "Piwna",
     "Rydygiera",
     "Słomińskiego",
+    "Strumykowa",
     "Szolc-Rogozińskiego",
     "Śląska",
     "Tajemna",
@@ -107,12 +115,37 @@ const knownWarsawStreetNames = new Map<string, string>(
 
 /** Extend canonical names with the actual local street database at startup/import. */
 const importedStreetNames = new Map<string, string>();
+const importedStreetForms = new Map<string, string | null>();
+const importedStreetDistricts = new Map<string, Set<string>>();
 const streetCatalogKey = (value: string) => normalizePolish(value).replace(/\s+/g, " ").trim();
-export function registerWarsawStreetNames(names: Iterable<string>) {
-  for (const name of names) {
-    const clean = sanitizeStreetCandidate(name);
-    if (clean) importedStreetNames.set(streetCatalogKey(clean), clean);
+export function registerWarsawStreetNames(
+  streets: Iterable<string | { name: string; district?: string | null }>,
+) {
+  for (const street of streets) {
+    const clean = sanitizeStreetCandidate(typeof street === "string" ? street : street.name);
+    if (!clean) continue;
+    const key = streetCatalogKey(clean);
+    const form = canonicalStreetForm(key);
+    importedStreetNames.set(key, clean);
+    if (!importedStreetForms.has(form)) importedStreetForms.set(form, key);
+    else if (importedStreetForms.get(form) !== key) importedStreetForms.set(form, null);
+    if (typeof street !== "string" && street.district) {
+      const districts = importedStreetDistricts.get(key) ?? new Set<string>();
+      districts.add(normalizePolish(street.district));
+      importedStreetDistricts.set(key, districts);
+    }
   }
+}
+
+export function hasWarsawStreetCatalog() {
+  return importedStreetNames.size > 0;
+}
+
+export function matchesCataloguedWarsawStreetDistrict(street: string, district?: string | null) {
+  if (!district) return true;
+  const name = splitStreetAndBuilding(street)?.name ?? street;
+  const districts = importedStreetDistricts.get(streetCatalogKey(name));
+  return !districts?.size || districts.has(normalizePolish(district));
 }
 
 const warsawDistrictNames = new Set([
@@ -157,10 +190,19 @@ export function normalizeWarsawListingCity(
 
 export function normalizeWarsawStreetCandidate(value?: string | null) {
   const candidate = sanitizeStreetCandidate(value);
-  if (!candidate) {
+  if (!candidate) return null;
+  const normalized = normalizeStreetName(candidate);
+  if (!normalized || warsawDistrictNames.has(normalized) || isGarbageStreetCandidate(normalized))
     return null;
-  }
+  return lookupWarsawStreet(candidate) ?? candidate;
+}
 
+export function findCataloguedWarsawStreet(value?: string | null) {
+  const candidate = sanitizeStreetCandidate(value);
+  return candidate ? lookupWarsawStreet(candidate) : null;
+}
+
+function lookupWarsawStreet(candidate: string) {
   // Match the entire catalog name before extracting a house number: 303 and
   // 1920 can belong to a street name, not a building.
   const catalogExact = importedStreetNames.get(streetCatalogKey(candidate));
@@ -168,27 +210,20 @@ export function normalizeWarsawStreetCandidate(value?: string | null) {
   const number = candidate.match(/\s+(\d+[a-z]?(?:[/-]\d+[a-z]?)?)$/iu)?.[1];
   const name = number ? candidate.slice(0, -(number.length + 1)) : candidate;
   const key = streetCatalogKey(name);
-  const catalogName = importedStreetNames.get(key);
+  const declinedKey = importedStreetForms.get(canonicalStreetForm(key));
+  const catalogName =
+    importedStreetNames.get(key) ??
+    (declinedKey ? importedStreetNames.get(declinedKey) : undefined);
   if (catalogName) return number ? `${catalogName} ${number}` : catalogName;
-  const declinedNames = [...importedStreetNames].filter(
-    ([entry]) => canonicalStreetForm(entry) === canonicalStreetForm(key),
-  );
-  if (declinedNames.length === 1)
-    return number ? `${declinedNames[0][1]} ${number}` : declinedNames[0][1];
 
-  const normalized = normalizeStreetName(candidate);
-  if (!normalized || warsawDistrictNames.has(normalized) || isGarbageStreetCandidate(normalized)) {
-    return null;
-  }
-
-  const exact = knownWarsawStreetNames.get(normalized);
-  const houseNumber = candidate.match(/\s+(\d+[a-z]?(?:[/-]\d+[a-z]?)?)$/iu)?.[1];
-  const withNumber = (name: string) => (houseNumber ? `${name} ${houseNumber}` : name);
-  if (exact) return withNumber(exact);
-  const declined = [...knownWarsawStreetNames.entries()].find(
-    ([key]) => canonicalStreetForm(key) === canonicalStreetForm(normalized!),
-  );
-  return declined ? withNumber(declined[1]) : candidate;
+  const normalized = normalizeStreetName(name);
+  if (!normalized) return null;
+  const known =
+    knownWarsawStreetNames.get(normalized) ??
+    [...knownWarsawStreetNames].find(
+      ([entry]) => canonicalStreetForm(entry) === canonicalStreetForm(normalized),
+    )?.[1];
+  return known ? (number ? `${known} ${number}` : known) : null;
 }
 
 export function normalizeWarsawStreetAddress(value?: string | null) {
@@ -282,8 +317,14 @@ export function isKnownWarsawStreetCandidate(value?: string | null) {
 }
 
 export function isNonAddressPhrase(value: string) {
-  return /\b(?:biuro|czesci\s+posesji|(?:bez|brak|zero|0)\s*(?:pcc|prowizj\w*)|(?:pcc|vat)\s*\d*|opcja\s+wykonczenia)\b/.test(
-    normalizePolish(value),
+  const normalized = normalizePolish(value).trim();
+  return (
+    /^(?:(?:\d+\s*-?\s*)?pok(?:\.|oj(?:e|ow[ey]|i)\b)|teren\s+(?:zamkniet\w*|ogrodzon\w*)\b|(?:monitoring|winda|garaz|balkon|taras|komorka\s+lokatorska|miejsce\s+postojowe|osiedle\s+(?:zamkniet\w*|ogrodzon\w*))\b)/.test(
+      normalized,
+    ) ||
+    /\b(?:biuro|czesci\s+posesji|(?:bez|brak|zero|0)\s*(?:pcc|prowizj\w*)|(?:pcc|vat)\s*\d*|opcja\s+wykonczenia)\b/.test(
+      normalized,
+    )
   );
 }
 

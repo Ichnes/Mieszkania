@@ -1,4 +1,10 @@
-import { sanitizeStreetCandidate } from "../../services/geography/address-normalization";
+import {
+  findCataloguedWarsawStreet,
+  hasWarsawStreetCatalog,
+  isNonAddressPhrase,
+  sanitizeStreetCandidate,
+} from "../../services/geography/address-normalization";
+import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
 import { descriptionText } from "../description-text";
 import {
   canonicalWarsawNeighborhood,
@@ -41,15 +47,11 @@ export class GratkaParser implements ListingParser {
     );
     const additionalProperties = getArrayAtPath(productNode, ["additionalProperty"]) ?? [];
     const htmlAddress = extractAddressFromHtml(primaryHtml);
-    const street = cleanLocationLabel(
-      firstString(
-        readString(addressNode, "streetAddress"),
-        htmlAddress?.street,
-        breadcrumbs.street,
-        extractStreetFromText(description),
-        extractStreetFromText(title),
-      ),
-    );
+    const streetCandidates = [
+      readString(addressNode, "streetAddress"),
+      htmlAddress?.street,
+      breadcrumbs.street,
+    ].map(cleanLocationLabel);
     const city = firstString(
       readString(addressNode, "addressLocality"),
       htmlAddress?.city,
@@ -57,18 +59,31 @@ export class GratkaParser implements ListingParser {
       inferCityFromUrl(document.finalUrl ?? document.url),
       "Unknown",
     )!;
-    const locationHaystack = [
-      title,
-      description,
-      street,
-      readString(addressNode, "streetAddress"),
-      city,
-    ]
+    const locationHaystack = [title, description, ...streetCandidates, city]
       .filter(Boolean)
       .join(" ");
-    const district =
+    const initialDistrict =
       htmlAddress?.district ?? breadcrumbs.district ?? inferDistrictFromText(locationHaystack);
+    const isWarsaw = normalizeComparable(city) === "warszawa";
+    const verified = resolveCataloguedWarsawListingAddress({
+      city,
+      title,
+      description,
+      district: initialDistrict,
+      street: isWarsaw ? streetCandidates.map(findCataloguedWarsawStreet).find(Boolean) : undefined,
+    });
+    const street =
+      verified?.street ??
+      (isWarsaw && hasWarsawStreetCatalog()
+        ? undefined
+        : firstString(
+            ...streetCandidates,
+            cleanLocationLabel(extractStreetFromText(description)),
+            cleanLocationLabel(extractStreetFromText(title)),
+          ));
+    const district = verified?.district ?? initialDistrict;
     const neighborhood =
+      verified?.neighborhood ??
       canonicalWarsawNeighborhood(htmlAddress?.neighborhood, district) ??
       canonicalWarsawNeighborhood(breadcrumbs.neighborhood, district) ??
       inferNeighborhoodFromText(locationHaystack, district);
@@ -836,7 +851,7 @@ function isUsefulLocationLabel(value?: string | null) {
   }
 
   const normalized = normalizeComparable(value);
-  if (!normalized || normalized.length < 3) {
+  if (!normalized || normalized.length < 3 || isNonAddressPhrase(value)) {
     return false;
   }
 

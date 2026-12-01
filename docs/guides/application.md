@@ -156,8 +156,11 @@ Domyślnie działa ta sama ulica. Kafelek wskazuje wybrany promień, liczebnoś�
 próby i informację o przybliżonej pinezce, jeśli lokalizacja jest przybliżona.
 W szczegółach przycisk **Pokaż różnice** prowadzi do zakładki **Statystyki**, gdzie widać
 liczbę transakcji w budynku i na ulicy, średnią, medianę, datę ostatniej transakcji
-oraz różnicę w zł i procentach względem ceny samego mieszkania. Liczba mieszkań
-o podobnym metrażu jest widoczna także od razu przy cenie w **Przeglądzie**.
+oraz różnicę w zł i procentach względem ceny samego mieszkania. Przyciski
+**12 mies.** i **24 mies.** zmieniają okres dla obu prób. Pod cenami całej próby
+sekcja **Podobny metraż ±20%** pokazuje liczebność i osobną średnią za m² dla
+tego przedziału. Liczba mieszkań o podobnym metrażu jest widoczna także od razu
+przy cenie w **Przeglądzie**.
 
 Dopasowanie obejmuje ten sam typ rynku i transakcje z ostatnich 24 miesięcy.
 Średnia obejmuje wszystkie metraże w wybranym zakresie i pojawia się od trzech

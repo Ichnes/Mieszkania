@@ -27,6 +27,7 @@ import {
 import { estimateWarsawListingNeighborhood } from "../../services/insights/listing-neighborhood-estimator";
 import { enrichListingFromDescription } from "../../services/listings/listing-description-facts";
 import { inferWarsawDistrictFromAddressDescription } from "../../services/listings/listing-title-location";
+import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
 import { findWarsawStreet } from "../../services/geography/geocoding";
 import type { CollectorStorage } from "../types";
 
@@ -86,7 +87,9 @@ export class OtodomStorage implements CollectorStorage {
       input = { ...input, listing: { ...input.listing, status: "removed" } };
     }
 
-    const explicitDistrict = inferWarsawDistrictFromAddressDescription(input.listing.description);
+    const explicitDistrict =
+      resolveCataloguedWarsawListingAddress(input.listing)?.district ??
+      inferWarsawDistrictFromAddressDescription(input.listing.description);
     if (explicitDistrict) {
       let listing = enrichListingFromDescription(input.listing);
       const pointDistrict =

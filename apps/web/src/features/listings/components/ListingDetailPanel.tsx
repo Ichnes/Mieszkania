@@ -56,6 +56,7 @@ import { createEmptyContactEventDraft, formatContactEvent } from "../lib/contact
 import { ListingPriceHistory } from "./ListingPriceHistory";
 import { ListingMarketComparison } from "./ListingMarketComparison";
 import { ListingRcnComparison, ListingRcnOverview } from "./ListingRcnComparison";
+import { useListingRcnPeriod } from "../hooks/useListingRcnPeriod";
 import { ListingBadgeRow } from "./ListingBadgeRow";
 import { ListingDescription } from "./ListingDescription";
 import { ListingParcelCard } from "./ListingParcelCard";
@@ -235,6 +236,7 @@ export function ListingDetailPanel(input: {
   const [activeDetailTab, setActiveDetailTab] = useState<
     "overview" | "statistics" | "manual" | "contact" | "features" | "score" | "ai" | "duplicates"
   >("overview");
+  const rcn = useListingRcnPeriod(input.listing);
   const [linkCopyStatus, setLinkCopyStatus] = useState("");
   const [unmergeSuccess, setUnmergeSuccess] = useState("");
   const [copiedId, setCopiedId] = useState(false);
@@ -796,7 +798,7 @@ export function ListingDetailPanel(input: {
             )}
             {activeDetailTab === "statistics" && (
               <>
-                <ListingRcnComparison comparison={input.listing.rcnComparison} />
+                <ListingRcnComparison {...rcn} />
                 <ListingMarketComparison
                   key={input.listing.id}
                   id={input.listing.id}
@@ -974,8 +976,9 @@ export function ListingDetailPanel(input: {
                       <th>Transakcje RCN</th>
                       <td colSpan={3}>
                         <ListingRcnOverview
-                          comparison={input.listing.rcnComparison}
-                          reference={input.listing.rcnReference}
+                          comparison={rcn.comparison}
+                          reference={rcn.reference}
+                          months={rcn.months}
                         />
                         <button
                           className="secondary-button action-button"

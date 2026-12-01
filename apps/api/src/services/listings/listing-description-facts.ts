@@ -1,10 +1,13 @@
 import { cleanPortalDescription, decodeListingText } from "./listing-text";
 import {
   isNonAddressPhrase,
+  hasWarsawStreetCatalog,
+  normalizePolish,
   sanitizeStreetCandidate,
   normalizeWarsawStreetCandidate,
 } from "../geography/address-normalization";
 import { inferWarsawDistrictFromAddressDescription } from "./listing-title-location";
+import { resolveCataloguedWarsawListingAddress } from "./listing-address-evidence";
 import type { ParsedListing } from "../../collectors/types";
 
 export function enrichListingFromDescription(listing: ParsedListing): ParsedListing {
@@ -12,18 +15,28 @@ export function enrichListingFromDescription(listing: ParsedListing): ParsedList
   const floorFacts = inferBuildingDetails(description ?? "");
   const yearBuilt = listing.yearBuilt ?? inferConstructionYear(description);
   const explicitDistrict = inferWarsawDistrictFromAddressDescription(description);
-  const district = explicitDistrict ?? listing.district;
+  const verified = resolveCataloguedWarsawListingAddress({ ...listing, description });
+  const district = verified?.district ?? explicitDistrict ?? listing.district;
+  const neighborhood =
+    verified?.neighborhood ??
+    (explicitDistrict && explicitDistrict !== listing.district ? undefined : listing.neighborhood);
+  const cataloguedCity = normalizePolish(listing.city) === "warszawa" && hasWarsawStreetCatalog();
   const streetFromTitle = sanitizeStreetCandidate(extractStreetFromTitle(listing.title));
   const cleanedSuppliedStreet = sanitizeStreetCandidate(listing.street) ?? undefined;
   const suppliedStreet = isPlausibleStreet(cleanedSuppliedStreet)
     ? cleanedSuppliedStreet
     : undefined;
   const street =
-    (explicitDistrict ? normalizeWarsawStreetCandidate(extractStreet(description)) : undefined) ??
-    streetFromTitle ??
-    suppliedStreet ??
-    sanitizeStreetCandidate(extractStreet(description)) ??
-    undefined;
+    verified?.street ??
+    (cataloguedCity
+      ? undefined
+      : ((explicitDistrict
+          ? normalizeWarsawStreetCandidate(extractStreet(description))
+          : undefined) ??
+        streetFromTitle ??
+        suppliedStreet ??
+        sanitizeStreetCandidate(extractStreet(description)) ??
+        undefined));
   const shouldNormalizeAddress = Boolean(
     street &&
     (explicitDistrict || streetFromTitle || !suppliedStreet || suppliedStreet !== listing.street),
@@ -35,13 +48,15 @@ export function enrichListingFromDescription(listing: ParsedListing): ParsedList
     description,
     street,
     district,
-    neighborhood:
-      explicitDistrict && explicitDistrict !== listing.district ? undefined : listing.neighborhood,
+    neighborhood,
     // Portal address blocks occasionally contain a sentence mentioning a road.
     // Persist a compact address only from the verified street plus district/city.
-    addressText: shouldNormalizeAddress
-      ? [street, district, listing.city].filter(Boolean).join(", ")
-      : listing.addressText,
+    addressText:
+      cataloguedCity || verified
+        ? [street, neighborhood ?? district, listing.city].filter(Boolean).join(", ")
+        : shouldNormalizeAddress
+          ? [street, district, listing.city].filter(Boolean).join(", ")
+          : listing.addressText,
     floor: listing.floor ?? floorFacts.floor,
     totalFloors: listing.totalFloors ?? floorFacts.totalFloors,
     yearBuilt,
@@ -65,7 +80,9 @@ export function inferConstructionYear(value?: string, currentYear = new Date().g
     new RegExp(`\\bbudynku (?:z winda,? oddanym do uzytkowania w|o \\d+ pietrach, z) ${year} roku`),
     new RegExp(`\\bbudynek [-–] \\d+ kondygnacyjny z ${year} (?:roku|r\\.)`),
     new RegExp(`\\bwybudowan\\w* z (?:tzw\\. )?cegly \\w+ w ${year} roku`),
-    new RegExp(`\\b(?:rok|data)\\s+(?:budowy|wybudowania)\\s*[:,-]?\\s*${approximate}${year}(?=\\b|r\\.)`),
+    new RegExp(
+      `\\b(?:rok|data)\\s+(?:budowy|wybudowania)\\s*[:,-]?\\s*${approximate}${year}(?=\\b|r\\.)`,
+    ),
     new RegExp(
       `\\b(?:budyn|blok|kamienic|apartamentow|dom|osiedl|will|inwestyc)\\w*(?:\\s+\\w+){0,4}\\s+z\\s+${approximate}${year}\\s*(?:rok\\w*|r\\.)`,
     ),

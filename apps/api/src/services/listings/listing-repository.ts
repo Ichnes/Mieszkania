@@ -37,6 +37,8 @@ import type {
   ListingFeature,
   ListingFilters,
   ListingSummary,
+  RcnListingStatistics,
+  RcnPeriodMonths,
 } from "@mieszkania/shared";
 import { computeDreamScore, getListingAgePoints } from "@mieszkania/shared";
 import { transactionBadges } from "./transaction-badges";
@@ -44,12 +46,15 @@ import { withDb } from "../../db";
 import { activeRegion } from "../../domain/region";
 import { getRelatedCounts, getRelatedListings } from "../duplicates/listing-duplicates";
 import {
+  hasWarsawStreetCatalog,
   normalizePolish,
   isNonAddressPhrase,
   normalizeStreetName,
   normalizeWarsawStreetAddress,
   normalizeWarsawStreetCandidate,
+  splitStreetAndBuilding,
 } from "../geography/address-normalization";
+import { resolveCataloguedWarsawListingAddress } from "./listing-address-evidence";
 import { geocodeListing } from "../geography/geocoding";
 import { findWarsawDistrictAtPoint } from "../geography/warsaw-district-boundaries";
 import {
@@ -1509,18 +1514,12 @@ async function hydrateListingCoordinatesInPlace(
     return;
   }
 
-  const resolvedDistrict = resolveDistrict(row);
-  const resolvedNeighborhood = resolveNeighborhood(row, resolvedDistrict);
-  const resolvedStreet = resolveStreet(row, {
+  const {
     district: resolvedDistrict,
     neighborhood: resolvedNeighborhood,
-  });
-  const resolvedAddressText = resolveAddressText(
-    row,
-    resolvedStreet,
-    resolvedDistrict,
-    resolvedNeighborhood,
-  );
+    street: resolvedStreet,
+    addressText: resolvedAddressText,
+  } = resolveListingLocation(row);
   const geocoded = await geocodeListing({
     city: row.city,
     district: resolvedDistrict !== "Bez dzielnicy" ? resolvedDistrict : undefined,
@@ -1623,7 +1622,46 @@ function decodeListingRow(row: ListingRow): ListingRow {
   };
 }
 
-function rcnListing(item: ListingSummary, row: ListingRow) {
+export async function getListingRcnStatistics(
+  listingId: string,
+  months: RcnPeriodMonths,
+): Promise<RcnListingStatistics | null> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<
+      ListingLocationRow &
+        Pick<
+          ListingRow,
+          "id" | "market_type" | "area_sqm" | "price_amount" | "manual_asking_price_override"
+        >
+    >(
+      `select l.id, l.city, l.district, l.neighborhood, l.address_text, l.title, l.description,
+              l.canonical_url, l.market_type, l.area_sqm::text, l.price_amount::text,
+              lmo.asking_price_override::text as manual_asking_price_override
+       from listings l
+       left join listing_manual_overrides lmo on lmo.listing_id=l.id
+       where l.id=$1`,
+      [listingId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const { street } = resolveListingLocation(row);
+    const comparison = (
+      await getRcnComparisons(db, [rcnListing({ id: row.id, city: row.city, street }, row)], months)
+    ).get(listingId);
+    return { comparison, reference: getRcnStreetReference(comparison) };
+  });
+}
+
+function rcnListing(
+  item: Pick<
+    ListingSummary,
+    "id" | "city" | "street" | "latitude" | "longitude" | "coordinateAccuracy"
+  >,
+  row: Pick<
+    ListingRow,
+    "market_type" | "area_sqm" | "price_amount" | "manual_asking_price_override"
+  >,
+) {
   const personalPrice = Number(row.manual_asking_price_override);
   const advertised = Number(row.price_amount);
   return {
@@ -1666,18 +1704,12 @@ function mapListingSummary(
         : null;
   const priceChangePercent = getPriceChangePercent(latestEvent);
   const rcnDeltaLabel = "";
-  const resolvedDistrict = resolveDistrict(row);
-  const resolvedNeighborhood = resolveNeighborhood(row, resolvedDistrict);
-  const resolvedStreet = resolveStreet(row, {
+  const {
     district: resolvedDistrict,
     neighborhood: resolvedNeighborhood,
-  });
-  const resolvedAddressText = resolveAddressText(
-    row,
-    resolvedStreet,
-    resolvedDistrict,
-    resolvedNeighborhood,
-  );
+    street: resolvedStreet,
+    addressText: resolvedAddressText,
+  } = resolveListingLocation(row);
   const extractedFeatures = extractFeatures({
     description: row.description ?? "",
     addressText: resolvedAddressText,
@@ -1879,7 +1911,7 @@ function mapListingSummary(
     }),
     latitude: row.latitude ? Number(row.latitude) : undefined,
     longitude: row.longitude ? Number(row.longitude) : undefined,
-    coordinateAccuracy: inferCoordinateAccuracy(row),
+    coordinateAccuracy: inferCoordinateAccuracy(row, resolvedStreet),
     isShortlisted: row.is_shortlisted,
     contactStatus,
     decisionStage,
@@ -2022,7 +2054,37 @@ export function buildAmenityBadges(features: ListingFeature[]) {
   return badges;
 }
 
-function resolveDistrict(row: ListingRow) {
+type ListingLocationRow = Pick<
+  ListingRow,
+  "city" | "district" | "neighborhood" | "title" | "description" | "address_text" | "canonical_url"
+>;
+
+function resolveListingLocation(row: ListingLocationRow) {
+  const verified = resolveCataloguedWarsawListingAddress({ ...row, addressText: row.address_text });
+  const district = verified?.district ?? resolveDistrict(row);
+  const neighborhood = verified?.neighborhood ?? resolveNeighborhood(row, district);
+  if (verified || (normalizePolish(row.city) === "warszawa" && hasWarsawStreetCatalog())) {
+    const street = verified?.street;
+    return {
+      district,
+      neighborhood,
+      street,
+      addressText: compactAddressText(
+        street ?? neighborhood ?? (district === "Bez dzielnicy" ? undefined : district),
+        row.city,
+      ),
+    };
+  }
+  const street = resolveStreet(row, { district, neighborhood });
+  return {
+    district,
+    neighborhood,
+    street,
+    addressText: resolveAddressText(row, street, district, neighborhood),
+  };
+}
+
+function resolveDistrict(row: ListingLocationRow) {
   const explicitDistrict = inferWarsawDistrictFromAddressDescription(row.description);
   if (explicitDistrict) return explicitDistrict;
   const districtFromTitle = inferWarsawDistrictFromLocationTitle(row.title);
@@ -2174,7 +2236,7 @@ function resolveDistrict(row: ListingRow) {
   return "Bez dzielnicy";
 }
 
-function resolveNeighborhood(row: ListingRow, district = resolveDistrict(row)) {
+function resolveNeighborhood(row: ListingLocationRow, district = resolveDistrict(row)) {
   const cleaned = cleanLocationText(row.neighborhood);
   if (row.city.toLowerCase() !== "warszawa")
     return !cleaned || cleaned === district ? undefined : cleaned;
@@ -2190,9 +2252,11 @@ function resolveNeighborhood(row: ListingRow, district = resolveDistrict(row)) {
     : undefined;
 }
 
-function resolveStreet(row: ListingRow, location?: { district: string; neighborhood?: string }) {
-  const district = location?.district ?? resolveDistrict(row);
-  const neighborhood = location ? location.neighborhood : resolveNeighborhood(row, district);
+function resolveStreet(
+  row: ListingLocationRow,
+  location: { district: string; neighborhood?: string },
+) {
+  const { district, neighborhood } = location;
   if (row.city.toLowerCase() === "warszawa") {
     const canonicalAddress = normalizeWarsawStreetAddress(row.address_text);
     const namedStreet = canonicalAddress?.replace(/\s+\d.*$/, "");
@@ -2269,7 +2333,7 @@ function explicitlyNamesStreet(description: string | null | undefined, street: s
 }
 
 function resolveAddressText(
-  row: ListingRow,
+  row: ListingLocationRow,
   street?: string,
   district?: string,
   neighborhood?: string,
@@ -2314,7 +2378,7 @@ function resolveAddressText(
 }
 
 function cleanAddressText(value?: string | null) {
-  if (!value || isGenericLocationLabel(value)) {
+  if (!value || isGenericLocationLabel(value) || isNonAddressPhrase(value.split(",", 1)[0])) {
     return undefined;
   }
 
@@ -2392,7 +2456,10 @@ function titleCasePolish(value: string) {
     .join(" ");
 }
 
-function inferCoordinateAccuracy(row: ListingRow): "exact" | "approximate" | undefined {
+function inferCoordinateAccuracy(
+  row: ListingRow,
+  street?: string,
+): "exact" | "approximate" | undefined {
   if (!row.latitude || !row.longitude) {
     return undefined;
   }
@@ -2403,7 +2470,12 @@ function inferCoordinateAccuracy(row: ListingRow): "exact" | "approximate" | und
     return undefined;
   }
 
-  return isKnownApproximateWarsawPoint(latitude, longitude) ? "approximate" : "exact";
+  const streetLevel =
+    normalizePolish(row.city) === "warszawa" &&
+    (!street || !splitStreetAndBuilding(street)?.building);
+  return streetLevel || isKnownApproximateWarsawPoint(latitude, longitude)
+    ? "approximate"
+    : "exact";
 }
 
 function isKnownApproximateWarsawPoint(latitude: number, longitude: number) {
@@ -3222,7 +3294,11 @@ function extractStreet(addressText?: string, description?: string) {
       .replace(/\s+\d+[A-Za-z/]*$/, "")
       .trim();
 
-    if (!looksLikeNarrativeAddress && cleanedAddressCandidate.length >= 3) {
+    if (
+      !looksLikeNarrativeAddress &&
+      cleanedAddressCandidate.length >= 3 &&
+      !isNonAddressPhrase(cleanedAddressCandidate)
+    ) {
       return cleanedAddressCandidate;
     }
   }

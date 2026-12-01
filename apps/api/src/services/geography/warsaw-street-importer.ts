@@ -24,6 +24,7 @@ export async function importWarsawStreets() {
   const streets = (payload.elements ?? []).filter(
     (item) => item.tags?.name && item.geometry && item.geometry.length > 1,
   );
+  const catalogued: Array<{ name: string; district: string | null }> = [];
   let imported = 0;
   for (const street of streets) {
     const geometry = street.geometry!;
@@ -48,9 +49,10 @@ export async function importWarsawStreets() {
         }),
       ],
     );
+    catalogued.push({ name: street.tags!.name!, district });
     imported += 1;
   }
-  registerWarsawStreetNames(streets.map((street) => street.tags!.name!));
+  registerWarsawStreetNames(catalogued);
   return { imported, received: streets.length };
 }
 

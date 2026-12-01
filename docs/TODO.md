@@ -1,5 +1,17 @@
 # Bieżące zadania
 
+- [x] Adresy warszawskich ofert. Katalog ulic weryfikuje adres z portalu,
+      tytułu i opisu. Parser odrzuca cechy oferty w polu ulicy i sprawdza,
+      czy wzmianka z opisu pasuje do dzielnicy. Rozpoznaje Osiedle Begonii oraz
+      zachowuje potwierdzone numery budynków. W lokalnej bazie poprawiono siedem
+      adresów, z czego w pięciu ustalono ulicę. Sprawdzono Begonii i Strumykową
+      na liście ofert i w porównaniach RCN.
+- [x] RCN w szczegółach oferty. Dodano przełącznik 12/24 miesięcy i osobną
+      średnią za m² w sekcji podobnego metrażu. Główna średnia i mediana
+      korzystają z całej próby wybranego okresu. Sprawdzono oba okresy i ceny
+      przy 1440, 1024 i 390 px. Build, 394 testy API i 176 testów WWW przeszły.
+      Pominięto 20 testów API.
+
 - [x] Pilotaż Deweloperuch (2026-12-01). Sprawdzono cztery kwartalne serie NBP dla Warszawy, odczyty RCN oraz
       agregat cenników deweloperskich w kliencie 0.2.0. Porównano wyniki NBP z tabelą
       źródłową i potwierdzono podział transakcji na oba rynki w lokalnym RCN.
