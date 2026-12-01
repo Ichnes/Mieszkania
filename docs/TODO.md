@@ -13,6 +13,11 @@
       Typecheck i build przeszły. Testy API 389 zaliczonych, 20 pominiętych.
       Testy WWW 175 zaliczonych. Ponowny import tego samego pliku RCN nie
       dodał rekordów ani nie zmienił adresów.
+- [x] Dodano wybór zakresu RCN w lewym panelu Ofert. Domyślna ulica, promienie
+      50, 100, 200 i 500 m, liczebność oraz informacja o przybliżonej pinezce.
+      Sprawdzono rosnące próby dla czterech promieni, zapis wybranego zakresu
+      i odstęp nad kafelkiem przy 1440, 1024 i 390 px. Typecheck, build,
+      389 testów API i 176 testów WWW przeszły. Pominięto 20 testów API.
 - [ ] Ustalić aktualizację serii NBP i skalibrować użycie cen transakcyjnych
       przy ocenie wartości. [Propozycja dla trzech ocen](reference/deweloperuch-pilot.md#zastosowanie-przy-ocenie-ofert).
 

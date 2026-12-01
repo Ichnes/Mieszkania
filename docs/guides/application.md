@@ -149,10 +149,12 @@ sprzedawcy są oznaczane w uzasadnieniach. Przygotowanie/import partii opisuje
 ### Zasady dotychczasowej punktacji
 
 Na kartach warszawskich ofert kafelek **RCN średnio** jest pod wierszem z ceną
-za m², pokojami i piętrem. Pokazuje średnią cenę transakcyjną
-za m² przeliczoną na metraż oferty. Karta używa próbki z budynku, jeśli są
-co najmniej trzy transakcje. Przy mniejszej próbie sprawdza ulicę. W szczegółach
-przycisk **Pokaż różnice** prowadzi do zakładki **Statystyki**, gdzie widać
+za m², pokojami i piętrem. Pokazuje średnią cenę transakcyjną za m²
+przeliczoną na metraż oferty. Po lewej w **Zakresie porównania RCN** wybierz
+ulicę lub promień 50, 100, 200 albo 500 m od pinezki oferty i użyj **Filtruj**.
+Domyślnie działa ta sama ulica. Kafelek wskazuje wybrany promień, liczebność
+próby i informację o przybliżonej pinezce, jeśli lokalizacja jest przybliżona.
+W szczegółach przycisk **Pokaż różnice** prowadzi do zakładki **Statystyki**, gdzie widać
 liczebność próby, średnią, medianę, datę ostatniej transakcji oraz różnicę w zł
 i procentach względem ceny samego mieszkania.
 

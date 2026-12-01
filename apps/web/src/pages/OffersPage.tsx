@@ -1,7 +1,7 @@
 import { PriceInput as FilterPriceInput } from "../shared/components/PriceInput";
 import { DistrictFilter } from "../features/listings/components/DistrictFilter";
 import { Select } from "../components/Select";
-import { defaultDownPayment } from "@mieszkania/shared";
+import { defaultDownPayment, parseRcnScope, rcnRadii } from "@mieszkania/shared";
 import {
   LoaderCircle,
   PanelLeftClose,
@@ -232,6 +232,26 @@ export function OffersPage({
                       setFilters((current) => ({ ...current, district: undefined, districts }))
                     }
                   />
+                  <label className="filter-field">
+                    <span>Zakres porównania RCN</span>
+                    <Select
+                      label="Zakres porównania RCN"
+                      value={filters.rcnScope ?? "street"}
+                      onChange={(value) =>
+                        setFilters((current) => ({
+                          ...current,
+                          rcnScope: value === "street" ? undefined : parseRcnScope(value),
+                        }))
+                      }
+                      options={[
+                        { value: "street", label: "Ta sama ulica" },
+                        ...rcnRadii.map((radius) => ({
+                          value: radius,
+                          label: `${radius} m od pinezki`,
+                        })),
+                      ]}
+                    />
+                  </label>
                   <div className="offer-filter-range">
                     <label className="filter-field">
                       <span>Cena od</span>

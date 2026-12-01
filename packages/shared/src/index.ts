@@ -356,7 +356,7 @@ export type ListingContactEvent = {
   createdAt: string;
 };
 
-import type { RcnListingComparison, RcnListingReference } from "./rcn-comparison.js";
+import type { RcnListingComparison, RcnListingReference, RcnScope } from "./rcn-comparison.js";
 export * from "./rcn-comparison.js";
 
 export type ListingSummary = {
@@ -849,6 +849,7 @@ export type UpcomingViewingsResponse = {
 };
 
 export type ListingFilters = {
+  rcnScope?: RcnScope;
   city?: string;
   district?: string;
   districts?: string[];

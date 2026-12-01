@@ -1,4 +1,5 @@
 import {
+  parseRcnScope,
   type ListingFilters,
   type ListingViewingStatus,
   type RecentOffersResponse,
@@ -364,6 +365,7 @@ const buildRecentOffersResponse = async (): Promise<RecentOffersResponse> => {
 
 function parseListingFilters(query: Record<string, string | undefined>): ListingFilters {
   return {
+    rcnScope: parseRcnScope(query.rcnScope),
     city: query.city || undefined,
     district: query.district || undefined,
     districts: query.districts

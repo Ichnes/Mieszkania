@@ -77,3 +77,17 @@ test("district multi-selection survives session sanitizing and request serializa
   assert.deepEqual(sanitizeListingFilters({ district: "Wola" }).district, "Wola");
   assert.deepEqual(sanitizeListingFilters({ district: "Wola", districts: [] }).districts, []);
 });
+
+test("the dashboard keeps a supported RCN radius and defaults to the street", () => {
+  for (const radius of ["50", "100", "200", "500"]) {
+    const filters = sanitizeListingFilters({ rcnScope: radius });
+    const query = new URLSearchParams(createListingsQuery(filters, 1, "newest"));
+    assert.equal(query.get("rcnScope"), radius);
+  }
+  const reset = sanitizeListingFilters({ rcnScope: "1000" });
+  assert.equal(reset.rcnScope, undefined);
+  assert.equal(
+    new URLSearchParams(createListingsQuery(reset, 1, "newest")).get("rcnScope"),
+    "street",
+  );
+});

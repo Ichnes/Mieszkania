@@ -514,6 +514,9 @@ export async function ensureRuntimeSchema() {
       on transaction_rcn(city_normalized, district_normalized, street_normalized, transaction_date desc);
       create index if not exists idx_transaction_rcn_street_market
       on transaction_rcn(city_normalized, street_normalized, market_type, transaction_date desc);
+      create index if not exists idx_transaction_rcn_warsaw_coords
+      on transaction_rcn(market_type, latitude, longitude)
+      where city_normalized = 'warszawa' and latitude is not null and longitude is not null;
     `);
     await syncAllDuplicateGroupPrices(db);
   });

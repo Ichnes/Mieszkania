@@ -78,7 +78,11 @@ import {
 } from "./listing-title-location";
 import { getListingViewing } from "./listing-viewings";
 import { getEarlierPublications } from "./earlier-publications";
-import { chooseRcnReference, getRcnComparisons } from "../market/rcn-comparison";
+import {
+  chooseRcnReference,
+  getRcnComparisons,
+  getRcnRadiusReferences,
+} from "../market/rcn-comparison";
 
 const representativeRelistingJoin = `
   left join lateral (
@@ -1343,11 +1347,19 @@ async function getListingsPageByScope(
       return isDreamSort ? { ...item, dreamScore: dreamScores.get(row.id) } : item;
     });
 
-    const rcnComparisons = await getRcnComparisons(
-      db,
-      items.map((item, index) => rcnListing(item, pageRows[index])),
-    );
-    for (const item of items) item.rcnReference = chooseRcnReference(rcnComparisons.get(item.id));
+    const rcnListings = items.map((item, index) => rcnListing(item, pageRows[index]));
+    if (filters.rcnScope && filters.rcnScope !== "street") {
+      const references = await getRcnRadiusReferences(db, rcnListings, filters.rcnScope);
+      for (const item of items) item.rcnReference = references.get(item.id);
+    } else {
+      const comparisons = await getRcnComparisons(db, rcnListings);
+      for (const item of items) {
+        item.rcnReference = chooseRcnReference(
+          comparisons.get(item.id),
+          filters.rcnScope !== "street",
+        );
+      }
+    }
     measure("page-summaries");
     return { total, items, commutesPending: commuteRouteCache.pending };
   });
@@ -1621,6 +1633,9 @@ function rcnListing(item: ListingSummary, row: ListingRow) {
     id: item.id,
     city: item.city,
     street: item.street,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    coordinateAccuracy: item.coordinateAccuracy,
     areaSqm: Number(row.area_sqm),
     market: row.market_type,
     offerPrice: personalPrice > 0 ? personalPrice : advertised > 0 ? advertised : undefined,

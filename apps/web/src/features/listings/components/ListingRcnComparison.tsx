@@ -17,15 +17,27 @@ const signedPercent = new Intl.NumberFormat("pl-PL", {
 const transactionPlural = new Intl.PluralRules("pl-PL");
 
 export function ListingRcnReferenceLine({ reference }: { reference: RcnListingReference }) {
+  const { estimatedPrice, averagePricePerSqm, count } = reference;
+  const scope =
+    reference.scope === "radius"
+      ? `${reference.radiusMeters} m`
+      : reference.scope === "building"
+        ? "budynek"
+        : "ulica";
+  const context = [
+    averagePricePerSqm != null && `${formatPln(averagePricePerSqm)}/m²`,
+    count == null ? "brak pinezki" : `${count} trans.`,
+    estimatedPrice != null && scope,
+    reference.scope === "radius" && reference.approximatePin && "pinezka przybliżona",
+  ].filter(Boolean);
   return (
     <span className="listing-rcn-reference">
       <Landmark size={17} aria-hidden="true" />
       <span>
-        <strong>RCN średnio {formatPln(reference.estimatedPrice)}</strong>
-        <small>
-          {formatPln(reference.averagePricePerSqm)}/m² · {reference.count} trans. ·{" "}
-          {reference.scope === "building" ? "budynek" : "ulica"}
-        </small>
+        <strong>
+          {estimatedPrice != null ? `RCN średnio ${formatPln(estimatedPrice)}` : `RCN · ${scope}`}
+        </strong>
+        <small>{context.join(" · ")}</small>
       </span>
     </span>
   );

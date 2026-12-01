@@ -1,6 +1,14 @@
 export const rcnMinimumSample = 3;
 export const rcnLookbackMonths = 24;
 export const rcnAreaTolerance = 0.2;
+export const rcnRadii = ["50", "100", "200", "500"] as const;
+export type RcnRadius = (typeof rcnRadii)[number];
+export type RcnScope = "street" | RcnRadius;
+
+export function parseRcnScope(value: unknown): RcnScope | undefined {
+  if (value === "street") return value;
+  return rcnRadii.find((radius) => radius === value);
+}
 
 export type RcnMarket = "primary" | "secondary";
 
@@ -21,12 +29,21 @@ export type RcnListingComparison = {
   buildingSample?: RcnPriceSample;
 };
 
-export type RcnListingReference = {
-  scope: "building" | "street";
-  count: number;
-  averagePricePerSqm: number;
-  estimatedPrice: number;
-};
+export type RcnListingReference =
+  | {
+      scope: "building" | "street";
+      count: number;
+      averagePricePerSqm: number;
+      estimatedPrice: number;
+    }
+  | {
+      scope: "radius";
+      radiusMeters: number;
+      count: number | null;
+      averagePricePerSqm?: number;
+      estimatedPrice?: number;
+      approximatePin: boolean;
+    };
 
 export type RcnCityMarketRow = {
   quarter: string;

@@ -1,4 +1,4 @@
-import type { ListingFilters } from "@mieszkania/shared";
+import { parseRcnScope, type ListingFilters } from "@mieszkania/shared";
 import { AppTab, ListingSortKey, ListingsSession } from "./types";
 
 export const listingsPerPage = 30;
@@ -12,6 +12,7 @@ export function createListingsQuery(filters: ListingFilters, page: number, sort:
   const query = new URLSearchParams();
   const requestFilters: ListingFilters = {
     ...filters,
+    rcnScope: filters.rcnScope ?? "street",
     page,
     pageSize: listingsPerPage,
     sort,
@@ -86,6 +87,8 @@ export function sanitizeListingFilters(value: unknown): ListingFilters {
   if (!value || typeof value !== "object" || Array.isArray(value)) return defaultFilters;
   const input = value as Record<string, unknown>;
   const output: ListingFilters = {};
+  const rcnScope = parseRcnScope(input.rcnScope);
+  if (rcnScope && rcnScope !== "street") output.rcnScope = rcnScope;
   for (const key of ["newWithinDays", "priceChangedWithinDays"] as const) {
     const days = input[key];
     if (days === 7 || days === 30 || days === 60) output[key] = days;

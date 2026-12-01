@@ -256,6 +256,8 @@ create table transaction_rcn (
 create index idx_transaction_rcn_city_date on transaction_rcn(city, transaction_date desc);
 create index idx_transaction_rcn_city_scope on transaction_rcn(city_normalized, district_normalized, street_normalized, transaction_date desc);
 create index idx_transaction_rcn_street_market on transaction_rcn(city_normalized, street_normalized, market_type, transaction_date desc);
+create index idx_transaction_rcn_warsaw_coords on transaction_rcn(market_type, latitude, longitude)
+where city_normalized = 'warszawa' and latitude is not null and longitude is not null;
 
 create table alert_rules (
   id uuid primary key default gen_random_uuid(),

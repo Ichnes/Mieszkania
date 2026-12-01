@@ -7,6 +7,7 @@ import {
   type RcnListingReference,
   type RcnMarket,
   type RcnPriceSample,
+  type RcnRadius,
 } from "@mieszkania/shared";
 import {
   normalizePolish,
@@ -21,19 +22,26 @@ type Listing = {
   market?: RcnMarket;
   areaSqm: number;
   offerPrice?: number;
+  latitude?: number;
+  longitude?: number;
+  coordinateAccuracy?: "exact" | "approximate";
 };
 
 const numericParts = (value: string) => value.match(/\d+/g)?.join(" ") ?? "";
 
+const comparableFlats = `t.city_normalized = 'warszawa'
+  and t.market_type = l.market
+  and t.property_type in ('lokal mieszkalny','mieszkalna')
+  and t.transaction_date between current_date - make_interval(months => $2) and current_date
+  and t.area_sqm between l."areaSqm" * (1 - $3::numeric) and l."areaSqm" * (1 + $3::numeric)
+  and t.price_per_sqm between 3000 and 50000`;
+
+const isComparableListing = (listing: Listing) =>
+  normalizePolish(listing.city) === "warszawa" && Boolean(listing.market) && listing.areaSqm > 0;
+
 export async function getRcnComparisons(db: Pool, listings: Listing[]) {
   const candidates = listings.flatMap((listing) => {
-    if (
-      normalizePolish(listing.city) !== "warszawa" ||
-      !listing.street ||
-      !listing.market ||
-      !(listing.areaSqm > 0)
-    )
-      return [];
+    if (!isComparableListing(listing) || !listing.street || !listing.market) return [];
     const address = splitStreetAndBuilding(listing.street);
     const streetKey = normalizeStreetName(address?.name);
     if (!address || !streetKey) return [];
@@ -77,14 +85,9 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
         from (
           select t.price_per_sqm, t.transaction_date, t.building_number = l."buildingNumber" as same_building
           from transaction_rcn t
-          where t.city_normalized = 'warszawa'
+          where ${comparableFlats}
             and t.street_normalized = l."streetKey"
             and trim(regexp_replace(t.street, '[^0-9]+', ' ', 'g')) = l."streetNumbers"
-            and t.market_type = l.market
-            and t.property_type in ('lokal mieszkalny','mieszkalna')
-            and t.transaction_date between current_date - make_interval(months => $2) and current_date
-            and t.area_sqm between l."areaSqm" * (1 - $3::numeric) and l."areaSqm" * (1 + $3::numeric)
-            and t.price_per_sqm between 3000 and 50000
         ) matched
       ) sample`,
     [JSON.stringify(candidates), rcnLookbackMonths, rcnAreaTolerance],
@@ -108,9 +111,10 @@ export async function getRcnComparisons(db: Pool, listings: Listing[]) {
 
 export function chooseRcnReference(
   comparison?: RcnListingComparison,
+  preferBuilding = true,
 ): RcnListingReference | undefined {
   if (!comparison) return;
-  const useBuilding = (comparison.buildingSample?.count ?? 0) >= rcnMinimumSample;
+  const useBuilding = preferBuilding && (comparison.buildingSample?.count ?? 0) >= rcnMinimumSample;
   const sample = useBuilding ? comparison.buildingSample : comparison.streetSample;
   if (!sample || sample.count < rcnMinimumSample || sample.averagePricePerSqm == null) return;
   return {
@@ -119,4 +123,47 @@ export function chooseRcnReference(
     averagePricePerSqm: sample.averagePricePerSqm,
     estimatedPrice: Math.round(sample.averagePricePerSqm * comparison.areaSqm),
   };
+}
+
+export async function getRcnRadiusReferences(db: Pool, listings: Listing[], radius: RcnRadius) {
+  const references = new Map<string, RcnListingReference>();
+  const candidates = listings.filter(isComparableListing);
+  if (!candidates.length) return references;
+  const radiusMeters = Number(radius);
+  const { rows } = await db.query<{ id: string; count: number; average: number | null }>(
+    `select l.id, sample.count, sample.average
+     from jsonb_to_recordset($1::jsonb) as l(
+       id text, market market_type, "areaSqm" numeric, latitude numeric, longitude numeric
+     )
+     cross join lateral (
+       select count(*)::int as count, avg(t.price_per_sqm)::double precision as average
+       from transaction_rcn t
+       where ${comparableFlats}
+         and t.latitude between l.latitude - $4::numeric / 110000 and l.latitude + $4::numeric / 110000
+         and t.longitude between
+           l.longitude - $4::numeric / (110000 * cos(radians(l.latitude))::numeric) and
+           l.longitude + $4::numeric / (110000 * cos(radians(l.latitude))::numeric)
+         and (
+           power(sin(radians(t.latitude - l.latitude) / 2), 2)
+           + cos(radians(l.latitude)) * cos(radians(t.latitude))
+             * power(sin(radians(t.longitude - l.longitude) / 2), 2)
+         ) <= power(sin($4::double precision / (2 * 6371008.8)), 2)
+     ) sample`,
+    [JSON.stringify(candidates), rcnLookbackMonths, rcnAreaTolerance, radiusMeters],
+  );
+  const samples = new Map(rows.map((row) => [row.id, row]));
+  for (const listing of candidates) {
+    const sample = samples.get(listing.id);
+    const hasPin = Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude);
+    const average = sample && sample.count >= rcnMinimumSample ? sample.average : null;
+    references.set(listing.id, {
+      scope: "radius",
+      radiusMeters,
+      count: hasPin ? (sample?.count ?? 0) : null,
+      approximatePin: hasPin && listing.coordinateAccuracy !== "exact",
+      averagePricePerSqm: average ?? undefined,
+      estimatedPrice: average == null ? undefined : Math.round(average * listing.areaSqm),
+    });
+  }
+  return references;
 }
