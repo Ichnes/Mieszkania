@@ -1,5 +1,9 @@
 # Bieżące zadania
 
+- [x] Ceny dodatków. Parser pomija sumę pakietu po kwocie za mieszkanie
+      i odczytuje dopłatę za obowiązkowy garaż. Lokalne API i widok oferty
+      przy 1440 i 390 px pokazują 50 000 zł za garaż i 1 445 000 zł łącznie.
+      Build API, 396 testów API i 176 testów WWW przeszły. Pominięto 20 testów API.
 - [x] Adresy warszawskich ofert. Katalog ulic weryfikuje adres z portalu,
       tytułu i opisu. Parser odrzuca cechy oferty w polu ulicy i sprawdza,
       czy wzmianka z opisu pasuje do dzielnicy. Rozpoznaje Osiedle Begonii oraz

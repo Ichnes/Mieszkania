@@ -191,6 +191,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     };
   }
   let previousEnd = 0;
+  let previousAmountWasApartmentPrice = false;
   let indoorParking: number | undefined;
   let otherParking: number | undefined;
   let secondParking: number | undefined;
@@ -226,6 +227,14 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
       continue;
     const after = text.slice(index + match[0].length, index + match[0].length + 70);
     previousEnd = index + match[0].length;
+    // A total introduced after the apartment price already includes the named extras.
+    const apartmentTotalWithExtras =
+      previousAmountWasApartmentPrice && /^\s*[,():—–-]*\s*(?:lacznie|razem)\s+z\b/.test(before);
+    previousAmountWasApartmentPrice =
+      /\bcena\s+(?:(?:samego\s+)?(?:mieszkania|apartamentu|lokalu)|za\s+(?:mieszkanie|apartament|lokal))\s*[:=—–-]?\s*$/.test(
+        before,
+      );
+    if (apartmentTotalWithExtras || previousAmountWasApartmentPrice) continue;
     if (
       (amenities(before).garage || amenities(before).storage) &&
       (/^\s*\(\s*zakup nie jest obligatoryjny/.test(after) || /mozna dokupic za\s*$/.test(before))
@@ -290,9 +299,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     )
       continue;
     if (/\bcena\s*[-–—]\s*$/.test(before) && /^\s*\+/.test(after)) continue;
-    // Nearby amenity mentions do not turn the apartment price or unit price into a surcharge.
-    if (/\bcena\s+(?:mieszkania|apartamentu|lokalu|za\s+m[²2])\s*[:=—–-]?\s*$/.test(before))
-      continue;
+    if (/\bcena\s+za\s+m[²2]\s*[:=—–-]?\s*$/.test(before)) continue;
     // A price for the apartment together with an amenity is the total, not a surcharge.
     const bundle = before.match(
       /(?:mieszkanie|mieszkania|apartament|apartamentu|lokal|lokalu)\s+(?:(?:(?:wraz|razem|lacznie)\s+)?z|\+|i|oraz)\s+([^;.!?]+)\s*[:=—–-]?\s*$/,

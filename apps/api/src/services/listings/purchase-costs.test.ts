@@ -4,6 +4,14 @@ import { extractAdditionalPurchaseCosts as parse } from "./purchase-costs";
 
 const cases: Array<[string, ReturnType<typeof parse>]> = [
   [
+    "Miejsce postojowe w garażu podziemnym — dodatkowo 50 000 zł, zakup obowiązkowy, • cena mieszkania: 1 395 000 zł, łącznie z miejscem postojowym: 1 445 000 zł.",
+    { garage: 50000 },
+  ],
+  [
+    "Parking dodatkowo płatny, miejsce postojowe: 30 000 zł. Cena lokalu: 880 000 zł. Razem z miejscem postojowym: 910 000 zł.",
+    { garage: 30000 },
+  ],
+  [
     "Mieszkanie: 1 570 000\nmiejsce garażowe: 50 000\npiwnica 20 000\nKoszty utrzymania: około 1200 pln",
     { garage: 50000, storage: 20000 },
   ],
