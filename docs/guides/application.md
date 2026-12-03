@@ -112,6 +112,9 @@ Zgodnie z uzgodnioną interpretacją pełne kwoty dopłat od 1000 do 1 000 000 z
 z nadmiarowym „tys.” są odczytywane bez ponownego mnożenia: „55 000 tysięcy” to 55 000 zł,
 a „30 tysięcy” to 30 000 zł. Jeszcze większe niejednoznaczne dopłaty mają ostrzeżenie
 **Dopłaty do sprawdzenia** i nie wliczają się do sumy.
+W tej samej sekcji widać ceny opcjonalnego garażu i zestawy dodatków do wyboru.
+Gdy ogłoszenie podaje cenę samego mieszkania, dopłaty i zgodną z nimi sumę,
+oferta pokazuje kwotę za mieszkanie oraz osobno **Łączną cenę zakupu**.
 
 ## Punktacja wymarzonego mieszkania
 

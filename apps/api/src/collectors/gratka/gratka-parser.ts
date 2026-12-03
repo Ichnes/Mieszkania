@@ -6,6 +6,7 @@ import {
 } from "../../services/geography/address-normalization";
 import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
 import { descriptionText } from "../description-text";
+import { extractHighlightedParameters } from "../morizon/morizon-parser";
 import {
   canonicalWarsawNeighborhood,
   inferWarsawNeighborhood,
@@ -97,7 +98,10 @@ export class GratkaParser implements ListingParser {
       extractPriceFromText(extractMetaDescription(document.html)),
       extractPriceFromText(title),
     );
+    const areaLabel = extractHighlightedParameters(primaryHtml).powierzchnia;
+    const preciseArea = areaLabel?.match(/^(\d{1,4}(?:[.,]\d{1,2})?)\s*m(?:2|²)/i)?.[1];
     const areaSqm = firstNumber(
+      preciseArea ? Number(preciseArea.replace(",", ".")) : null,
       readNumber(productNode, "floorSize"),
       readAdditionalPropertyNumber(additionalProperties, "Powierzchnia"),
       readAdditionalPropertyNumber(additionalProperties, "Powierzchnia w m2"),

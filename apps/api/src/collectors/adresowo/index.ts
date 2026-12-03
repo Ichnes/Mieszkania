@@ -1,5 +1,9 @@
 import { publicFetch as fetch } from "../../services/http/public-fetch";
-import { inferBuildingDetails } from "../../services/listings/listing-description-facts";
+import {
+  inferBuildingDetails,
+  statedApartmentArea,
+} from "../../services/listings/listing-description-facts";
+import { decodeListingText } from "../../services/listings/listing-text";
 import { descriptionText } from "../description-text";
 import { reportDiscoveryProgress } from "../discovery-progress";
 import { createDefaultSearchContract, type SearchContract } from "@mieszkania/shared";
@@ -498,10 +502,12 @@ export function parseListing(
   const text = `${title} ${description} ${visibleText}`;
   const address = string(record(place?.address)?.streetAddress) ?? "Warszawa";
   const geo = record(place?.geo);
-  const area = amount(
-    title.match(/([\d,.]+)\s*m(?:²|2)/i)?.[1] ??
-      text.match(/powierzchni\s+([\d,.]+)\s*m(?:²|2)/i)?.[1],
-  );
+  const portalSummary = decodeListingText(meta(html, "og:description") ?? "");
+  const area =
+    amount(
+      title.match(/([\d,.]+)\s*m(?:²|2)/i)?.[1] ??
+        portalSummary.match(/\bpowierzchni\s+([\d,.]+)\s*m(?:²|2)/i)?.[1],
+    ) ?? statedApartmentArea(description);
   const rooms = amount(title.match(/(\d+)\s*-?pokoj/i)?.[1] ?? text.match(/(\d+)\s+pokoje/i)?.[1]);
   const floor =
     inferBuildingDetails(description).floor ?? amount(text.match(/(\d+)\.?\s*piętro\b/iu)?.[1]);
@@ -534,7 +540,11 @@ export function parseListing(
     floor,
     yearBuilt,
     publishedAt,
-    marketType: /deweloper|rynek pierwotny/i.test(text) ? "primary" : "secondary",
+    marketType: /\brynek\s*[:–-]?\s*pierwotny\b|\bz rynku pierwotnego\b/i.test(
+      `${title} ${description} ${portalSummary}`,
+    )
+      ? "primary"
+      : "secondary",
     offerType: "sale",
     status: isUnavailableListingDocument({ url, html, statusCode: 200 }) ? "removed" : "active",
     images: normalizedImages.map((sourceUrl, position) => ({

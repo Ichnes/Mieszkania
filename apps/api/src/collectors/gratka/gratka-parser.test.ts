@@ -2,6 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GratkaParser } from "./gratka-parser";
 
+test("uses the precise Gratka area from the main listing parameters", async () => {
+  const parsed = await new GratkaParser().parse({
+    url: "https://gratka.pl/nieruchomosci/mieszkanie/ob/48672139",
+    statusCode: 200,
+    html: `<script type="application/ld+json">{"@type":"Product","name":"Mieszkanie","floorSize":79}</script>
+      <div data-cy="detailsHighlightedParametersLabel">Powierzchnia</div>
+      <div data-cy="detailsHighlightedParametersValue">79,70 m² + balkon</div>`,
+  });
+  assert.equal(parsed.areaSqm, 79.7);
+});
+
 test("keeps every Gratka gallery image and selects the 1350 px fit variant", async () => {
   const externalId = "48672139";
   const first = buildImageVariants(externalId, "1557247745");

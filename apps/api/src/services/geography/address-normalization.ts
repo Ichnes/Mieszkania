@@ -293,7 +293,10 @@ function sameNormalizedLocation(left?: string | null, right?: string | null) {
 }
 
 function canonicalStreetForm(value: string) {
-  return value.replace(/iej\b/g, "a").replace(/ej\b/g, "a");
+  return value
+    .replace(/^(?:sw\.?|swietego|swietej)\s+/, "sw ")
+    .replace(/iej\b/g, "a")
+    .replace(/ej\b/g, "a");
 }
 
 function isNarrativeAddressPart(value: string) {

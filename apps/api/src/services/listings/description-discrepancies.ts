@@ -13,9 +13,9 @@ export function descriptionDiscrepancies(listing: ListingSummary, description: s
   const roomCounts = new Set(
     [
       ...description.matchAll(
-        /(?:\bliczba pokoi\s*:\s*([1-9])\b|\b(?:do sprzedania|na sprzedaż|sprzedam)\s+mieszkanie\s+([1-9])\s*[-–]?\s*pokojowe\b)/giu,
+        /(?:\bliczba pokoi\s*:\s*([1-9])\b|\b(?:do sprzedania|na sprzedaż|sprzedam)\s+mieszkanie\s+([1-9])\s*[-–]?\s*pokojowe\b|\b(?:na sprzedaż|prezentujemy|oferujemy)\s+(?:[\p{L}-]+\s+){0,3}([1-9])\s*[-–]?\s*pokojowe\s+mieszkanie\b)/giu,
       ),
-    ].map((match) => Number(match[1] ?? match[2])),
+    ].map((match) => Number(match[1] ?? match[2] ?? match[3])),
   );
   const [rooms] = roomCounts;
   if (roomCounts.size === 1 && listing.roomsCount != null && listing.roomsCount !== rooms)

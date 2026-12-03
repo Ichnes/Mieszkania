@@ -8,6 +8,7 @@ import {
 } from "../geography/address-normalization";
 import { inferWarsawDistrictFromAddressDescription } from "./listing-title-location";
 import { resolveCataloguedWarsawListingAddress } from "./listing-address-evidence";
+import { apartmentPriceFromBundle } from "./purchase-costs";
 import type { ParsedListing } from "../../collectors/types";
 
 export function enrichListingFromDescription(listing: ParsedListing): ParsedListing {
@@ -46,6 +47,10 @@ export function enrichListingFromDescription(listing: ParsedListing): ParsedList
     ...listing,
     title: decodeListingText(listing.title),
     description,
+    priceAmount: description
+      ? apartmentPriceFromBundle(listing.priceAmount, description)
+      : listing.priceAmount,
+    areaSqm: areaWithoutSeparateStorage(listing.areaSqm, description),
     street,
     district,
     neighborhood,
@@ -70,7 +75,7 @@ export function enrichListingFromDescription(listing: ParsedListing): ParsedList
  */
 export function inferConstructionYear(value?: string, currentYear = new Date().getFullYear()) {
   if (!value) return undefined;
-  const text = normalize(cleanPortalDescription(decodeListingText(value)));
+  const text = normalize(cleanPortalDescription(decodeListingText(value))).replace(/\s+/g, " ");
   const year = "((?:18|19|20)\\d{2})";
   const approximate = "(?:(?:ok\\.?|okolo|circa)\\s+)?";
   const patterns = [
@@ -109,6 +114,13 @@ export function inferConstructionYear(value?: string, currentYear = new Date().g
   for (const pattern of patterns) {
     const match = text.match(pattern);
     if (match && /remon|moderniz|renow|instalac|okn|elewac/.test(match[0])) continue;
+    if (
+      match?.[0].includes("zakonczeni") &&
+      /\b(?:basen\w*|aquapark\w*|plywalni\w*|saun\w*|plac\w* zabaw)\b/.test(
+        text.slice(Math.max(0, match.index! - 130), match.index),
+      )
+    )
+      continue;
     const candidate = match?.[1] ? Number(match[1]) : undefined;
     if (candidate !== undefined && candidate >= 1800 && candidate <= currentYear + 1) {
       return candidate;
@@ -177,7 +189,10 @@ export function cleanListingDescription(value?: string) {
   return (
     decodeListingText(value)
       .replace(/\s*Zgłoś\s+błąd\s+lub\s+naruszenie\s+Drukuj\s+Udostępnij(?:\s|$)/gi, " ")
-      .replace(/\s+/g, " ")
+      .replace(/\r\n?/g, "\n")
+      .replace(/[^\S\n]+/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
       .trim() || undefined
   );
 }
@@ -193,8 +208,28 @@ export function statedApartmentArea(description: string) {
   return areas.size === 1 ? [...areas][0] : undefined;
 }
 
+function areaWithoutSeparateStorage(area: number | undefined, description: string | undefined) {
+  if (!area || !description) return area;
+  const flat = statedApartmentArea(description);
+  if (!flat || flat >= area) return area;
+  const text = normalize(description).replace(/\s+/g, " ");
+  const combined = text.match(
+    /\blaczna powierzchnia (?:obu pomieszczen|mieszkania i komorki(?: lokatorskiej)?)\s*(?:wynosi|:)\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*m(?:²|2|kw)(?![\p{L}\d])/u,
+  )?.[1];
+  const attached = text.match(
+    /\bkomorka lokatorska o powierzchni\s+(\d{1,2}(?:[.,]\d{1,2})?)\s*m(?:²|2|kw)(?![\p{L}\d])/u,
+  )?.[1];
+  if (!combined || !attached) return area;
+  const total = Number(combined.replace(",", "."));
+  const storage = Number(attached.replace(",", "."));
+  return Math.abs(flat + storage - total) <= 0.05 &&
+    (Math.abs(total - area) <= 0.05 || Math.trunc(total) === area)
+    ? flat
+    : area;
+}
+
 export function inferBuildingDetails(description: string) {
-  const text = normalize(description);
+  const text = normalize(description).replace(/\s+/g, " ");
   const explicitFraction =
     text.match(
       /\b(?:pietr(?:o|ze)?|poziom)\s*[:,-]?\s*(parter|\d{1,2})\s*(?:\/|z)\s*(\d{1,2})\b/,
@@ -212,6 +247,9 @@ export function inferBuildingDetails(description: string) {
     ["dziesiat", 10],
   ];
   const hasGroundFloor = hasApartmentGroundFloor(text);
+  const labeledFloor = text.match(/\bpietro\s*:\s*(-?\d{1,2}|parter)\b/)?.[1];
+  const floorFromLabel =
+    labeledFloor === "parter" ? 0 : labeledFloor ? Number(labeledFloor) : undefined;
   const floorFromOrdinal = ordinalFloors.find(([stem]) =>
     new RegExp(`\\b${stem}\\w*\\s+pietr(?:ze|o)\\b`).test(text),
   )?.[1];
@@ -260,7 +298,8 @@ export function inferBuildingDetails(description: string) {
       ? explicitFraction[1] === "parter"
         ? 0
         : Number(explicitFraction[1])
-      : (lastFloor ??
+      : (floorFromLabel ??
+        lastFloor ??
         floorFromOrdinal ??
         (floorFromNumber ? Number(floorFromNumber) : hasGroundFloor ? 0 : undefined)),
     totalFloors: explicitFraction

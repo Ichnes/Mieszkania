@@ -20,14 +20,36 @@ function normalize(text: string) {
     .replace(/[łŁ]/g, "l")
     .toLowerCase();
 }
+
+export function apartmentPriceFromBundle(price: number | undefined, description: string) {
+  if (price == null) return price;
+  const text = normalize(description);
+  const amount = "(\\d{1,3}(?:[ .\\u00a0]\\d{3})+|\\d{4,8})(?:,(\\d{2}))?\\s*(?:zl|pln)\\b";
+  const totals = (label: string) =>
+    new Set(
+      [...text.matchAll(new RegExp(`${label}\\s*[:=–—-]?\\s*${amount}`, "g"))].map(
+        ([, whole, cents]) => Number(whole.replace(/[\s.]/g, "")) + Number(cents ?? 0) / 100,
+      ),
+    );
+  const apartment = totals("\\bcena (?:samego )?(?:mieszkania|apartamentu|lokalu)");
+  const bundle = totals("\\b(?:(?:laczna|calkowita) cena|cena (?:laczna|calkowita))");
+  const [base] = apartment;
+  if (apartment.size !== 1 || bundle.size !== 1 || !bundle.has(price) || base >= price)
+    return price;
+  const costs = extractAdditionalPurchaseCosts(description);
+  const extras =
+    (costs.garageAndStorage ?? (costs.garage ?? 0) + (costs.storage ?? 0)) + (costs.garden ?? 0);
+  return Math.abs(base + extras - price) < 0.01 ? base : price;
+}
 function amenities(text: string) {
   return {
     garage: /garaz\w*|miejsc\w*\s+(?:postojow\w*|parkingow\w*|w\s+garaz\w*|z\s+komork\w*)/.test(
       text,
     ),
-    storage: /komork\w*|piwnic\w*|boks\w*\s+(?:rowerow|lokatorsk)\w*|box\w*\s+lokatorsk\w*/.test(
-      text,
-    ),
+    storage:
+      /komor(?:k\w*|ek)|piwnic\w*|boks\w*\s+(?:rowerow|lokatorsk)\w*|box\w*\s+lokatorsk\w*/.test(
+        text,
+      ),
     garden: /ogrod(?:ek|ka|kiem|ku)\b/.test(text),
   };
 }
@@ -53,6 +75,28 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
       "; $2 dodatkowo $1; ",
     )
     .replace(/\s+/g, " ")
+    .replace(
+      /\bdodatkowo platn\w*\s*:\s*[-–—]\s*([\d .,]+\s*(?:zl|pln))\s*[-–—]\s*(miejsce (?:postojowe|parkingowe)[^.!?;•]{0,80})/g,
+      "; $2 dodatkowo $1; ",
+    )
+    .replace(
+      /\b(miejsce (?:garazowe|postojowe|parkingowe)) i (piwnic\w*|komork\w* lokatorsk\w*)\s*\(?\s*dodatkowo platn\w* odpowiednio\s+([\d .,]+\s*(?:zl|pln))\s+i\s+/g,
+      "; $1 dodatkowo $3; $2 dodatkowo ",
+    )
+    .replace(
+      /\b(\d{1,2})\s*;\s*cena za parking podziemny\s*\(miejsce\)\s*:/g,
+      "$1; $1 miejsca postojowe w garazu po ",
+    )
+    .replace(
+      /(\b\d[\d .,]*\s*(?:zl|pln))\s+za miejsce i\s+([\d .,]+\s*(?:zl|pln))\s+za boks\b/g,
+      "; miejsce postojowe dodatkowo $1; boks lokatorski dodatkowo $2",
+    )
+    .replace(
+      /\b(mozliwosc zakupu (?:wolno stojacego )?garazu)[^!?;•]{0,125}\bwjazd przez szlaban,\s*dodatkowo platn\w*/g,
+      "; $1 dodatkowo platny",
+    )
+    .replace(/\bpomieszczeni\w* gospodarcz\w*\s*,?\s*(?=dodatkowo platn)/g, "; komorka lokatorska ")
+    .replace(/\bdodatkowo platn\w*\s*:\s*(?=komork\w*|piwnic\w*)/g, "; dodatkowo platne: ")
     .replace(
       /(\bkomork\w* lokatorsk\w*)\s*\(\d+(?:[.,]\d+)?\s*m\s*(?:kw\.?|²|2)\)\s*(?=\d)/g,
       "; $1: ",
@@ -121,6 +165,35 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     .replace(/!\)/g, ")")
     .replace(/(\d)\s*m\.(?=\s)/g, "$1 m");
   const result: PurchaseCosts = {};
+  if (
+    /\bdostepne\s+sa\s+\d+\s+miejsca\s+w\s+garazu[^.!?]{0,145}\bmniejsze\b[^.!?]{0,32}\bwieksze\b/.test(
+      text,
+    )
+  ) {
+    return {
+      warnings: ["Opis podaje różne ceny miejsc i dodatków. Suma zależy od wybranych pozycji."],
+    };
+  }
+  if (
+    /\bkomorka lokatorska\s*:\s*[\d .,]+\s*(?:zl|pln)\s+pakiet\s*:\s*\d+\s+(?:sasiadujace\s+)?miejsca postojowe\s+i komork\w*\s+za\b/.test(
+      text,
+    )
+  ) {
+    return {
+      warnings: [
+        "Ogłoszenie podaje ceny osobnych dodatków oraz pakietu. Suma zależy od wybranego wariantu.",
+      ],
+    };
+  }
+  text = text.replace(
+    /\b(?:garaz\w*|miejsce postojowe)[^;•.!?]{0,120}za dodatkowa oplata\s*\(\s*max[^)]*\bmax\b[^)]*\)/g,
+    () => {
+      (result.warnings ??= []).push(
+        "Sprzedający podaje ceny maksymalne kilku dodatków. Potwierdź ich ceny dla tej oferty.",
+      );
+      return "";
+    },
+  );
   if (/dodatkowo platn\w*\s+\d{1,3}\.\d{4}\b/.test(text))
     result.warnings = [
       "Opis zawiera niejednoznaczny zapis kwoty dopłaty. Potwierdź cenę ze sprzedającym.",
@@ -195,6 +268,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
   let indoorParking: number | undefined;
   let otherParking: number | undefined;
   let secondParking: number | undefined;
+  const optionalParkingPrices = new Set<number>();
   const includedInBundle = { garage: false, storage: false };
   for (const match of text.matchAll(
     /(\d{1,3}(?:,\d{3})+|\d{1,3}(?:[ .]\d{3})+|\d{1,7})(?:[,.](\d{1,2}))?\s*(tys(?:iecy|\.)?\b|pln\b|zl(?:otych|ote|oty)?\b|,\s*-|(?=za\s+(?:jedno\s+)?miejsce\b))/g,
@@ -210,7 +284,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     )
       before = "cena miejsca postojowego: ";
     before = before.replace(/\([^()]*\bprzy miejscach postojowych[^()]*\)\s*:\s*$/, ":");
-    before = before.replace(/^.*?\bdo mieszkania przynalez\w*\s+/, "");
+    before = before.replace(/^.*?\bdo (?:mieszkania|nieruchomosci|lokalu) przynalez\w*\s+/, "");
     if (
       /^\s*(?:(?:oba\s+sa\s+)?dodatkowo\s+platn|(?:laczna )?cena za (?:oba|dwa) miejsca\b)/.test(
         before,
@@ -236,6 +310,12 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
       );
     if (apartmentTotalWithExtras || previousAmountWasApartmentPrice) continue;
     if (
+      /\bcena z (?:miejsc\w* (?:postojow|parkingow)\w*|garaz\w*|komork\w*)\s*[:=–—-]?\s*$/.test(
+        before,
+      )
+    )
+      continue;
+    if (
       (amenities(before).garage || amenities(before).storage) &&
       (/^\s*\(\s*zakup nie jest obligatoryjny/.test(after) || /mozna dokupic za\s*$/.test(before))
     ) {
@@ -253,6 +333,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     }
     before = before.replace(/^.*?\(dodatkowo platn\w*\s+\d{1,3}\.\d{4}\)\s+oraz\s+/, "");
     const mentioned = amenities(before);
+    if (/\bgaraz\s*:\s*$/.test(before)) mentioned.storage = false;
     if (
       /^(?:\s*za kazde miejsce postojowe\s+|\s*(?:oraz |i )?)(?:komorka lokatorska|piwnica)\b/.test(
         before,
@@ -329,7 +410,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     )
       continue;
     if (
-      /^\s*(?:\/\s*(?:mies|msc|rok|kwartal|m[2²])|miesieczn|rocznie|kwartalnie|za\s+(?:miesiac|rok|kwartal))/.test(
+      /^\s*(?:\/\s*(?:mies|msc|rok|kwartal|m[2²])|miesiecznie\b|rocznie|kwartalnie|za\s+(?:miesiac|rok|kwartal))/.test(
         after,
       ) ||
       /wynaj\w*|czynsz|dzierzaw\w*/.test(before)
@@ -345,6 +426,19 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     // Full zł amounts followed by a redundant "tys." are a common listing typo.
     const amount = baseAmount * (/tys/.test(match[3]) && baseAmount < 1000 ? 1000 : 1);
     if (!Number.isFinite(amount) || amount < 1000) continue;
+    if (mentioned.garage && !/obowiazk|obligatoryj/.test(before + after)) {
+      if (optionalParkingPrices.has(amount)) continue;
+      if (
+        /\bmozliwosc\s+(?:dokupienia|zakupu)\s+(?:miejsca|(?:wolno stojacego )?garazu)\b/.test(
+          before,
+        )
+      ) {
+        optionalParkingPrices.add(amount);
+        const price = new Intl.NumberFormat("pl-PL").format(amount);
+        (result.warnings ??= []).push(`Opcjonalny parking lub garaż kosztuje ${price} zł.`);
+        continue;
+      }
+    }
     if (mentioned.garage && mentioned.storage) result.garageAndStorage = amount;
     else if (mentioned.garage) {
       const multiplier = before.match(/\b(\d{1,2})\s*[x×]\s*$/);
@@ -396,10 +490,12 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
       const after = clause.slice(match.index! + match[0].length);
       if (
         /nie\s+(?:(?:jest|sa|wchodzi|wchodza)\s+)?$/.test(before) ||
-        /^\s*[:\-]?\s*\d/.test(after)
+        /^\s*[:\-]?\s*\*{0,2}\s*\d/.test(after)
       )
         continue;
-      const mentioned = amenities(clause);
+      const mentioned = amenities(
+        `${before} ${after.split(/\bmozliwosc (?:dokupienia|zakupu)\b/, 1)[0]}`,
+      );
       if (mentioned.garage && result.garage === undefined && result.garageAndStorage === undefined)
         result.garageIncluded = true;
       if (
@@ -417,6 +513,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
   // Explicit surcharges remain authoritative regardless of where a package total appears.
   if (
     includedInBundle.garage &&
+    optionalParkingPrices.size === 0 &&
     result.garage === undefined &&
     result.garageAndStorage === undefined
   )

@@ -37,7 +37,7 @@ export function hasApartmentGroundFloor(text: string) {
     const after = text.slice(match.index! + match[0].length, match.index! + match[0].length + 100);
     return (
       !/\b(?:nie|bez|sklep\w*|uslug\w*|recepcj\w*|garaz\w*|komork\w*)\b/.test(before) &&
-      !/^\s*[,:-]?\s*(?:(?:sa|jest|mieszcza\s+sie|znajduj\w*\s+sie|zlokalizowan\w*)\s+)?(?:(?:lokal\w*|punkt\w*|pomieszczeni\w*)\s+)?(?:sklep\w*|uslug\w*|recepcj\w*|garaz\w*|komork\w*)\b/.test(
+      !/^\s*[,:-]?\s*(?:(?:sa|jest|dzialaj?\w*|mieszcza\s+sie|znajduj\w*\s+sie|zlokalizowan\w*)\s+)?(?:(?:\d+|dw(?:a|ie)|trzy|cztery|lokal\w*|punkt\w*|pomieszczeni\w*)\s+)*(?:sklep\w*|uslug\w*|recepcj\w*|garaz\w*|komork\w*)\b/.test(
         after,
       )
     );

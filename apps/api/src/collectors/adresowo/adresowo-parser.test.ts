@@ -26,6 +26,15 @@ test("Adresowo takes the total price from the offer rather than the average sear
   assert.equal(parseListing(listingUrl, html, searchText, "adresowo-a1b2c3").priceAmount, 1790000);
 });
 
+test("Adresowo uses the property area and market from the listing itself", () => {
+  const html = `<meta property="og:description" content="Mieszkanie o powierzchni 93,65 m&amp;sup2;.">
+    <h1>Mieszkanie na sprzedaż</h1>
+    <p id="description">Z loggii o powierzchni 8,30 m² widać zieleń.</p>`;
+  const parsed = parseListing(listingUrl, html, "Więcej ofert: deweloper i rynek pierwotny", "id");
+  assert.equal(parsed.areaSqm, 93.65);
+  assert.equal(parsed.marketType, "secondary");
+});
+
 test("Adresowo archives an offer redirected to the search page without saving its prices", async (t) => {
   const page = new Response(`<h1>Oferty w Wilanowie</h1><p>${searchText}</p>`);
   Object.defineProperty(page, "url", {

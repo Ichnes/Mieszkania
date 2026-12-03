@@ -1,5 +1,13 @@
 # Bieżące zadania
 
+- [x] Audyt ostatnich 400 rekordów według daty dodania (1–3 grudnia). Dla każdego
+      porównano dane z archiwalnym HTML. W 320 rekordach przywrócono 314 opisów
+      z akapitami i poprawiono 57 metraży wraz z ceną za m², 6 typów rynku,
+      4 adresy i 1 piętro. Poprawiono też wyliczenia lub wskazania dopłat w 51
+      rekordach. Sprawdzono 400 rekordów w bazie, 73 przez API i widoki 1440,
+      1024 i 390 px. Build, 400 testów API i 176 testów WWW przeszły. Pominięto
+      21 testów API. Raport i nierozstrzygnięte sprzeczności z opisów pozostają
+      w prywatnym katalogu audytu.
 - [x] RCN pod każdą ofertą. Próg trzech transakcji ukrywał średnią na Tyśmienickiej.
       Sprzedaż za 770 000 zł potwierdzono w Deweloperuchu. Kafelki pokazują małą
       próbę od jednej transakcji, przy pustej próbce średnią z 500 m lub Warszawy

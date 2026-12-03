@@ -6,7 +6,43 @@ import {
   buildAmenityBadges,
   inferBuildingDetails,
 } from "./listing-repository";
-import { extractAdditionalPurchaseCosts as costs } from "./purchase-costs";
+import {
+  apartmentPriceFromBundle,
+  extractAdditionalPurchaseCosts as costs,
+} from "./purchase-costs";
+
+test("keeps parking totals, optional prices and itemized costs separate", () => {
+  assert.deepEqual(
+    costs(
+      "Dodatkowo płatne 2 miejsca postojowe w garażu podziemnym - 80 000 zł za oba. " +
+        "Cena z miejscami parkingowymi: 1 510 000 PLN; Liczba miejsc parkingowych podziemnych: 2; Cena za parking podziemny (miejsce): 40000 PLN",
+    ),
+    { garage: 80000, parkingCount: 2, parkingUnitPrice: 40000 },
+  );
+  assert.deepEqual(
+    costs("Miejsce garażowe i piwnica (dodatkowo płatne odpowiednio 50 000 zł i 30 000 zł)"),
+    { garage: 50000, storage: 30000 },
+  );
+  assert.equal(
+    costs("Dodatkowo płatne: - 55 000 zł - miejsce postojowe w garażu (zakup obligatoryjny).")
+      .garage,
+    55000,
+  );
+  const optional = costs(
+    "Możliwość dokupienia miejsca postojowego w garażu w cenie 30 000 zł. Cena miejsca garażowego: 30 000 zł. Łączna cena z garażem: 1 200 000 zł.",
+  );
+  assert.equal(optional.garage, undefined);
+  assert.equal(optional.garageIncluded, undefined);
+  assert.match(optional.warnings?.[0] ?? "", /30\s*000 zł/);
+  assert.equal(costs("Komórka lokatorska. Czynsz: 1000 zł").storage, undefined);
+});
+
+test("takes the apartment price when the portal quotes an exact package total", () => {
+  const description =
+    "Cena mieszkania: 1 150 000 PLN • Miejsce postojowe w hali garażowej (standardowe): 50 000 PLN (zakup obligatoryjny) • Łączna cena: 1 200 000 PLN";
+  assert.equal(apartmentPriceFromBundle(1200000, description), 1150000);
+  assert.equal(apartmentPriceFromBundle(1199000, description), 1199000);
+});
 
 test("monthly fees do not consume unrelated, annual, rental or per-area costs", () => {
   for (const description of [

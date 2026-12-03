@@ -207,7 +207,7 @@ function extractInformationRows(html: string) {
   return rows;
 }
 
-function extractHighlightedParameters(html: string) {
+export function extractHighlightedParameters(html: string) {
   const values: Record<string, string> = {};
   const labels = Array.from(
     html.matchAll(
@@ -309,7 +309,7 @@ function extractDistrict(text: string) {
 
 function extractStreetFromDescription(description: string) {
   const pattern =
-    /(?:(?:przy|na|od)\s+ulic(?:y|\u0119)|(?:przy\s+)?ul\.?|ulica|(?:przy|na|od)\s+alei|al\.?|aleja|(?:przy|na|od)\s+placu|pl\.?|plac)\s+([^,.;\n]{2,90}?)(?=\s+(?:na|w)\s+(?:warszaw|dzielnic)|[,.;\n]|$)/gi;
+    /\b(?:(?:przy|na|od)\s+ulic(?:y|\u0119)|(?:przy\s+)?ul\.?|ulica|(?:przy|na|od)\s+alei|al\.?|aleja|(?:przy|na|od)\s+placu|pl\.?|plac)\s+([^,.;\n]{2,90}?)(?=\s+(?:na|w)\s+(?:warszaw|dzielnic)|[,.;\n]|$)/gi;
   for (const match of description.matchAll(pattern)) {
     const candidate = match[1]?.trim();
     if (!candidate || candidate.split(/\s+/).length > 8) continue;

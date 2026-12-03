@@ -310,7 +310,7 @@ export async function getMapListings() {
         ? formatCurrency(Number(row.advertised_price))
         : undefined,
       areaLabel: row.area_sqm
-        ? `${Number(row.area_sqm).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} m2`
+        ? `${Number(row.area_sqm).toLocaleString("pl-PL", { maximumFractionDigits: 2 })} m2`
         : "Brak metrażu",
       district: row.district ?? "Brak dzielnicy",
       neighborhood: row.neighborhood ?? undefined,
@@ -1825,7 +1825,7 @@ function mapListingSummary(
     priceLabel: priceAmount ? formatCurrency(priceAmount) : "Brak ceny",
     priceSource,
     advertisedPriceLabel: advertisedPriceAmount ? formatCurrency(advertisedPriceAmount) : undefined,
-    areaLabel: `${areaSqm.toFixed(1)} m2`,
+    areaLabel: `${areaSqm.toFixed(2).replace(/(\.\d)0$/, "$1")} m2`,
     pricePerSqmLabel: pricePerSqm
       ? `${formatInteger(String(Math.round(pricePerSqm)))} PLN/m2`
       : undefined,
