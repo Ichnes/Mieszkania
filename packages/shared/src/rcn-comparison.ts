@@ -33,21 +33,16 @@ export type RcnListingComparison = {
   buildingSample?: RcnPriceSample;
 };
 
-export type RcnListingReference =
-  | {
-      scope: "street";
-      count: number;
-      averagePricePerSqm: number;
-      estimatedPrice: number;
-    }
-  | {
-      scope: "radius";
-      radiusMeters: number;
-      count: number | null;
-      averagePricePerSqm?: number;
-      estimatedPrice?: number;
-      approximatePin: boolean;
-    };
+export type RcnListingReference = {
+  count: number | null;
+  averagePricePerSqm?: number;
+  estimatedPrice?: number;
+  fallbackFrom?: RcnScope;
+} & (
+  | { scope: "street" }
+  | { scope: "radius"; radiusMeters: number; approximatePin: boolean }
+  | { scope: "city"; label: string }
+);
 
 export type RcnCityMarketRow = {
   quarter: string;

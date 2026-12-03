@@ -221,9 +221,7 @@ ${listing.description ?? ""}`).map((condition) => condition.badge),
                     </div>
                   </div>
                 </dl>
-                {listing.rcnReference && (
-                  <ListingRcnReferenceLine reference={listing.rcnReference} />
-                )}
+                <ListingRcnReferenceLine reference={listing.rcnReference} />
                 {listing.priceSource === "negotiated" ? (
                   <p className="price-origin-note">
                     W ogłoszeniu: {listing.advertisedPriceLabel ?? "brak ceny"}

@@ -2,13 +2,14 @@ import type { Pool } from "pg";
 import {
   rcnAreaTolerance,
   rcnLookbackMonths,
-  rcnMinimumSample,
   type RcnListingComparison,
   type RcnListingReference,
+  type RcnListingStatistics,
   type RcnMarket,
   type RcnPeriodMonths,
   type RcnPriceSample,
   type RcnRadius,
+  type RcnScope,
 } from "@mieszkania/shared";
 import {
   normalizePolish,
@@ -39,15 +40,75 @@ const comparableFlats = `t.city_normalized = 'warszawa'
 const similarArea = `t.area_sqm between l."areaSqm" * (1 - $3::numeric) and l."areaSqm" * (1 + $3::numeric)`;
 
 const isComparableListing = (listing: Listing) =>
-  normalizePolish(listing.city) === "warszawa" && Boolean(listing.market) && listing.areaSqm > 0;
+  normalizePolish(listing.city.trim()) === "warszawa" && Boolean(listing.market);
 
-export async function getRcnComparisons(
-  db: Pool,
+const hasCoordinates = (listing: Listing) =>
+  Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude);
+
+const estimatePrice = (average: number | undefined, areaSqm: number) =>
+  average != null && areaSqm > 0 ? Math.round(average * areaSqm) : undefined;
+
+type Queryable = Pick<Pool, "query">;
+
+export async function getRcnStatistics(
+  db: Queryable,
   listings: Listing[],
   months: RcnPeriodMonths = rcnLookbackMonths,
-) {
+  scope: RcnScope = "street",
+): Promise<Map<string, RcnListingStatistics>> {
+  const candidates = listings.filter(isComparableListing);
+  const comparisons =
+    scope === "street" ? await getRcnComparisons(db, candidates, months) : undefined;
+  const radiusReferences =
+    scope === "street" ? undefined : await getRcnRadiusReferences(db, candidates, scope, months);
+  const statistics = new Map<string, RcnListingStatistics>();
+  for (const { id } of candidates) {
+    const comparison = comparisons?.get(id);
+    const reference = comparison ? getRcnStreetReference(comparison) : radiusReferences?.get(id);
+    statistics.set(id, { comparison, reference });
+  }
+
+  const missingLocalAverage = candidates.filter(
+    ({ id }) => statistics.get(id)?.reference?.averagePricePerSqm == null,
+  );
+  if (scope !== "500") {
+    const nearby = await getRcnRadiusReferences(db, missingLocalAverage, "500", months);
+    for (const [id, reference] of nearby) {
+      if (reference.averagePricePerSqm == null) continue;
+      statistics.set(id, {
+        ...statistics.get(id),
+        reference: { ...reference, fallbackFrom: scope },
+      });
+    }
+  }
+
+  const missingNearbyAverage = missingLocalAverage.filter(
+    ({ id }) => statistics.get(id)?.reference?.averagePricePerSqm == null,
+  );
+  if (missingNearbyAverage.length) {
+    const samples = await getRcnCitySamples(db, missingNearbyAverage, months);
+    for (const { id, city, market, areaSqm } of missingNearbyAverage) {
+      const sample = market && samples.get(market);
+      if (!sample) continue;
+      statistics.set(id, {
+        ...statistics.get(id),
+        reference: {
+          scope: "city",
+          label: city,
+          fallbackFrom: scope,
+          count: sample.count,
+          averagePricePerSqm: sample.average,
+          estimatedPrice: estimatePrice(sample.average, areaSqm),
+        },
+      });
+    }
+  }
+  return statistics;
+}
+
+async function getRcnComparisons(db: Queryable, listings: Listing[], months: RcnPeriodMonths) {
   const candidates = listings.flatMap((listing) => {
-    if (!isComparableListing(listing) || !listing.street || !listing.market) return [];
+    if (!listing.street || !listing.market) return [];
     const address = splitStreetAndBuilding(listing.street);
     const streetKey = normalizeStreetName(address?.name);
     if (!address || !streetKey) return [];
@@ -121,27 +182,30 @@ export async function getRcnComparisons(
   return comparisons;
 }
 
-export function getRcnStreetReference(
-  comparison?: RcnListingComparison,
-): RcnListingReference | undefined {
-  if (!comparison) return;
+function getRcnStreetReference(comparison: RcnListingComparison): RcnListingReference {
   const sample = comparison.streetSample;
-  if (sample.count < rcnMinimumSample || sample.averagePricePerSqm == null) return;
+  const average = sample.averagePricePerSqm ?? undefined;
   return {
     scope: "street",
     count: sample.count,
-    averagePricePerSqm: sample.averagePricePerSqm,
-    estimatedPrice: Math.round(sample.averagePricePerSqm * comparison.areaSqm),
+    averagePricePerSqm: average,
+    estimatedPrice: estimatePrice(average, comparison.areaSqm),
   };
 }
 
-export async function getRcnRadiusReferences(db: Pool, listings: Listing[], radius: RcnRadius) {
+async function getRcnRadiusReferences(
+  db: Queryable,
+  listings: Listing[],
+  radius: RcnRadius,
+  months: RcnPeriodMonths,
+) {
   const references = new Map<string, RcnListingReference>();
-  const candidates = listings.filter(isComparableListing);
-  if (!candidates.length) return references;
+  if (!listings.length) return references;
   const radiusMeters = Number(radius);
-  const { rows } = await db.query<{ id: string; count: number; average: number | null }>(
-    `select l.id, sample.count, sample.average
+  const geocoded = listings.filter(hasCoordinates);
+  const { rows } = geocoded.length
+    ? await db.query<{ id: string; count: number; average: number | null }>(
+        `select l.id, sample.count, sample.average
      from jsonb_to_recordset($1::jsonb) as l(
        id text, market market_type, latitude numeric, longitude numeric
      )
@@ -159,21 +223,40 @@ export async function getRcnRadiusReferences(db: Pool, listings: Listing[], radi
              * power(sin(radians(t.longitude - l.longitude) / 2), 2)
          ) <= power(sin($3::double precision / (2 * 6371008.8)), 2)
      ) sample`,
-    [JSON.stringify(candidates), rcnLookbackMonths, radiusMeters],
-  );
+        [JSON.stringify(geocoded), months, radiusMeters],
+      )
+    : { rows: [] };
   const samples = new Map(rows.map((row) => [row.id, row]));
-  for (const listing of candidates) {
+  for (const listing of listings) {
     const sample = samples.get(listing.id);
-    const hasPin = Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude);
-    const average = sample && sample.count >= rcnMinimumSample ? sample.average : null;
+    const hasPin = hasCoordinates(listing);
+    const average = sample?.average ?? undefined;
     references.set(listing.id, {
       scope: "radius",
       radiusMeters,
       count: hasPin ? (sample?.count ?? 0) : null,
       approximatePin: hasPin && listing.coordinateAccuracy !== "exact",
-      averagePricePerSqm: average ?? undefined,
-      estimatedPrice: average == null ? undefined : Math.round(average * listing.areaSqm),
+      averagePricePerSqm: average,
+      estimatedPrice: estimatePrice(average, listing.areaSqm),
     });
   }
   return references;
+}
+
+async function getRcnCitySamples(db: Queryable, listings: Listing[], months: RcnPeriodMonths) {
+  const markets = [...new Set(listings.map(({ market }) => market))];
+  const { rows } = await db.query<{
+    market: RcnMarket;
+    count: number;
+    average: number;
+  }>(
+    `select t.market_type as market,
+       count(*)::int as count, avg(t.price_per_sqm)::double precision as average
+     from transaction_rcn t
+     join unnest($1::market_type[]) as l(market) on t.market_type = l.market
+     where ${comparableFlats}
+     group by t.market_type`,
+    [markets, months],
+  );
+  return new Map(rows.map((sample) => [sample.market, sample]));
 }

@@ -83,11 +83,7 @@ import {
 } from "./listing-title-location";
 import { getListingViewing } from "./listing-viewings";
 import { getEarlierPublications } from "./earlier-publications";
-import {
-  getRcnStreetReference,
-  getRcnComparisons,
-  getRcnRadiusReferences,
-} from "../market/rcn-comparison";
+import { getRcnStatistics } from "../market/rcn-comparison";
 
 const representativeRelistingJoin = `
   left join lateral (
@@ -740,8 +736,8 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
       imageUrls,
       undefined,
     );
-    const rcnComparison = (await getRcnComparisons(db, [rcnListing(detail, row)])).get(listingId);
-    detail.rcnReference = getRcnStreetReference(rcnComparison);
+    const rcn = (await getRcnStatistics(db, [rcnListing(detail, row)])).get(listingId);
+    detail.rcnReference = rcn?.reference;
     commuteRouteCache.prepare([detail], settings.workplaces);
     detail.scoringCommutes = commuteRouteCache.read(detail, settings.workplaces);
     const discrepancies = descriptionDiscrepancies(detail, row.description ?? "");
@@ -783,7 +779,7 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
         snapshotPayload,
       }),
       rcnTransactions: [],
-      rcnComparison,
+      rcnComparison: rcn?.comparison,
       priceHistory: priceHistoryResult.rows.map((event) => ({
         eventType: event.event_type,
         sourceLabel: event.source_label ?? undefined,
@@ -1353,15 +1349,8 @@ async function getListingsPageByScope(
     });
 
     const rcnListings = items.map((item, index) => rcnListing(item, pageRows[index]));
-    if (filters.rcnScope && filters.rcnScope !== "street") {
-      const references = await getRcnRadiusReferences(db, rcnListings, filters.rcnScope);
-      for (const item of items) item.rcnReference = references.get(item.id);
-    } else {
-      const comparisons = await getRcnComparisons(db, rcnListings);
-      for (const item of items) {
-        item.rcnReference = getRcnStreetReference(comparisons.get(item.id));
-      }
-    }
+    const statistics = await getRcnStatistics(db, rcnListings, undefined, filters.rcnScope);
+    for (const item of items) item.rcnReference = statistics.get(item.id)?.reference;
     measure("page-summaries");
     return { total, items, commutesPending: commuteRouteCache.pending };
   });
@@ -1631,11 +1620,18 @@ export async function getListingRcnStatistics(
       ListingLocationRow &
         Pick<
           ListingRow,
-          "id" | "market_type" | "area_sqm" | "price_amount" | "manual_asking_price_override"
+          | "id"
+          | "market_type"
+          | "area_sqm"
+          | "price_amount"
+          | "manual_asking_price_override"
+          | "latitude"
+          | "longitude"
         >
     >(
       `select l.id, l.city, l.district, l.neighborhood, l.address_text, l.title, l.description,
               l.canonical_url, l.market_type, l.area_sqm::text, l.price_amount::text,
+              l.latitude::text, l.longitude::text,
               lmo.asking_price_override::text as manual_asking_price_override
        from listings l
        left join listing_manual_overrides lmo on lmo.listing_id=l.id
@@ -1645,10 +1641,18 @@ export async function getListingRcnStatistics(
     const row = rows[0];
     if (!row) return null;
     const { street } = resolveListingLocation(row);
-    const comparison = (
-      await getRcnComparisons(db, [rcnListing({ id: row.id, city: row.city, street }, row)], months)
-    ).get(listingId);
-    return { comparison, reference: getRcnStreetReference(comparison) };
+    const listing = rcnListing(
+      {
+        id: row.id,
+        city: row.city,
+        street,
+        latitude: row.latitude ? Number(row.latitude) : undefined,
+        longitude: row.longitude ? Number(row.longitude) : undefined,
+        coordinateAccuracy: inferCoordinateAccuracy(row, street),
+      },
+      row,
+    );
+    return (await getRcnStatistics(db, [listing], months)).get(listingId) ?? {};
   });
 }
 
@@ -2457,7 +2461,7 @@ function titleCasePolish(value: string) {
 }
 
 function inferCoordinateAccuracy(
-  row: ListingRow,
+  row: Pick<ListingRow, "city" | "latitude" | "longitude">,
   street?: string,
 ): "exact" | "approximate" | undefined {
   if (!row.latitude || !row.longitude) {

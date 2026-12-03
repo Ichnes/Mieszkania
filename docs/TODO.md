@@ -1,5 +1,12 @@
 # Bieżące zadania
 
+- [x] RCN pod każdą ofertą. Próg trzech transakcji ukrywał średnią na Tyśmienickiej.
+      Sprzedaż za 770 000 zł potwierdzono w Deweloperuchu. Kafelki pokazują małą
+      próbę od jednej transakcji, przy pustej próbce średnią z 500 m lub Warszawy
+      i komunikat przy całkowitym braku danych. Na lokalnej ofercie sprawdzono
+      24 mies. (1 transakcja) i 12 mies. (15 transakcji w 500 m), a karty i szczegóły
+      przy 1440, 1024, 390 i 320 px. Build, 397 testów API (w tym osobny test RCN
+      w PostgreSQL) i 176 testów WWW przeszły. Pominięto 20 innych testów API.
 - [x] Ceny dodatków. Parser pomija sumę pakietu po kwocie za mieszkanie
       i odczytuje dopłatę za obowiązkowy garaż. Lokalne API i widok oferty
       przy 1440 i 390 px pokazują 50 000 zł za garaż i 1 445 000 zł łącznie.

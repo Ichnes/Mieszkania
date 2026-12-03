@@ -971,25 +971,19 @@ export function ListingDetailPanel(input: {
                     <th>Metraż</th>
                     <td>{input.listing.areaLabel ?? "-"}</td>
                   </tr>
-                  {(input.listing.rcnReference || input.listing.rcnComparison) && (
-                    <tr>
-                      <th>Transakcje RCN</th>
-                      <td colSpan={3}>
-                        <ListingRcnOverview
-                          comparison={rcn.comparison}
-                          reference={rcn.reference}
-                          months={rcn.months}
-                        />
-                        <button
-                          className="secondary-button action-button"
-                          type="button"
-                          onClick={() => setActiveDetailTab("statistics")}
-                        >
-                          Pokaż różnice
-                        </button>
-                      </td>
-                    </tr>
-                  )}
+                  <tr>
+                    <th>Transakcje RCN</th>
+                    <td colSpan={3}>
+                      <ListingRcnOverview {...rcn} />
+                      <button
+                        className="secondary-button action-button"
+                        type="button"
+                        onClick={() => setActiveDetailTab("statistics")}
+                      >
+                        Pokaż statystyki
+                      </button>
+                    </td>
+                  </tr>
                   {Boolean(input.listing.additionalPurchaseCosts?.warnings?.length) && (
                     <tr>
                       <th>Dopłaty do sprawdzenia</th>

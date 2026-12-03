@@ -44,7 +44,6 @@
 .listing-rcn-reference small,
 .rcn-overview-count,
 .rcn-sample-meta,
-.rcn-sample-note,
 .rcn-price-hero small,
 .rcn-sample-heading small,
 .city-rcn-prices > p {
@@ -190,11 +189,6 @@
   font-size: 0.8rem;
   font-weight: 650;
   white-space: nowrap;
-}
-
-.rcn-sample-note {
-  margin: 0.45rem 0 0;
-  font-size: 0.82rem;
 }
 
 .rcn-sample-heading {

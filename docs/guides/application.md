@@ -148,23 +148,28 @@ sprzedawcy są oznaczane w uzasadnieniach. Przygotowanie/import partii opisuje
 
 ### Zasady dotychczasowej punktacji
 
-Na kartach warszawskich ofert kafelek **RCN średnio** jest pod wierszem z ceną
+Na każdej karcie oferty kafelek **RCN średnio** jest pod wierszem z ceną
 za m², pokojami i piętrem. Pokazuje średnią cenę transakcyjną za m²
-przeliczoną na metraż oferty. Po lewej w **Zakresie porównania RCN** wybierz
+oraz kwotę przeliczoną na metraż oferty, jeśli go znamy. Po lewej w **Zakresie porównania RCN** wybierz
 ulicę lub promień 50, 100, 200 albo 500 m od pinezki oferty i użyj **Filtruj**.
 Domyślnie działa ta sama ulica. Kafelek wskazuje wybrany promień, liczebność
 próby i informację o przybliżonej pinezce, jeśli lokalizacja jest przybliżona.
-W szczegółach przycisk **Pokaż różnice** prowadzi do zakładki **Statystyki**, gdzie widać
+Gdy dla wybranego zakresu brakuje transakcji, kafelek wskazuje średnią dla
+promienia 500 m, a w dalszej kolejności dla całej Warszawy. Jeśli w bazie brakuje
+danych także na tym poziomie lub oferta jest spoza Warszawy, kafelek pokazuje
+**Brak danych RCN**.
+W szczegółach przycisk **Pokaż statystyki** prowadzi do zakładki **Statystyki**, gdzie widać
 liczbę transakcji w budynku i na ulicy, średnią, medianę, datę ostatniej transakcji
-oraz różnicę w zł i procentach względem ceny samego mieszkania. Przyciski
-**12 mies.** i **24 mies.** zmieniają okres dla obu prób. Pod cenami całej próby
+oraz od trzech transakcji różnicę w zł i procentach względem ceny samego mieszkania.
+Przyciski **12 mies.** i **24 mies.** zmieniają okres prób, także dla średniej
+z promienia 500 m lub z miasta. Pod cenami całej próby
 sekcja **Podobny metraż ±20%** pokazuje liczebność i osobną średnią za m² dla
 tego przedziału. Liczba mieszkań o podobnym metrażu jest widoczna także od razu
 przy cenie w **Przeglądzie**.
 
-Dopasowanie obejmuje ten sam typ rynku i transakcje z ostatnich 24 miesięcy.
-Średnia obejmuje wszystkie metraże w wybranym zakresie i pojawia się od trzech
-transakcji. Licznik podobnych metraży używa granicy ±20% od metrażu oferty.
+Dopasowanie obejmuje ten sam typ rynku i na kartach transakcje z ostatnich 24 miesięcy.
+Średnia obejmuje wszystkie metraże w danym zakresie. Jedna lub dwie transakcje
+otrzymują oznaczenie **mała próba**. Licznik podobnych metraży używa granicy ±20% od metrażu oferty.
 W ogólnych **Statystykach** kafle obu rynków pokazują średnie NBP i miejski RCN,
 a **Porównaj kwartały** rozwija historię. Próba kwartalna poniżej 100 transakcji
 otrzymuje oznaczenie małej próby. Dane RCN na kartach i w szczegółach pochodzą
