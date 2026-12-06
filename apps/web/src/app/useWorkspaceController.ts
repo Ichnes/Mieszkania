@@ -18,6 +18,7 @@ import type {
   ListingFilters,
   ListingsResponse,
   ListingSummary,
+  MapListing,
   MarketStatsResponse,
   UpcomingViewingsResponse,
 } from "@mieszkania/shared";
@@ -74,6 +75,7 @@ export function useWorkspaceController() {
   const [mapListingsError, setMapListingsError] = useState<string | null>(null);
   const [listRequests] = useState(createLatestRequest);
   const [mapRequests] = useState(createLatestRequest);
+  const mapListingsRequested = useRef(false);
   const lastListingsQuery = useRef({
     filters: initialListingsSession.filters,
     page: initialListingsSession.currentListingsPage,
@@ -94,7 +96,7 @@ export function useWorkspaceController() {
     initialListingsSession.listingSort,
   );
   const [filteredListings, setFilteredListings] = useState<ListingSummary[]>([]);
-  const [mapListings, setMapListings] = useState<ListingSummary[]>([]);
+  const [mapListings, setMapListings] = useState<MapListing[]>([]);
   const [isLoadingMapListings, setIsLoadingMapListings] = useState(false);
   const [isLoadingListings, setIsLoadingListings] = useState(false);
   const [mortgageDraft, setMortgageDraft] = useState<MortgageDraft>({
@@ -131,6 +133,9 @@ export function useWorkspaceController() {
   const [offerNavigationError, setOfferNavigationError] = useState<string | null>(null);
   const [marketStats, setMarketStats] = useState<MarketStatsResponse | null>(null);
   const [marketStatsLoading, setMarketStatsLoading] = useState(false);
+  const [buyerStatsStatus, setBuyerStatsStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const {
     marketStatsFilters,
     setMarketStatsFilters,
@@ -330,12 +335,13 @@ export function useWorkspaceController() {
   );
 
   useEffect(() => {
+    if (activeTab !== "backfill") return;
     void refreshStaleListingStatus();
     const staleStatusIntervalId = window.setInterval(() => {
       if (!document.hidden) void refreshStaleListingStatus();
     }, 60_000);
     return () => window.clearInterval(staleStatusIntervalId);
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     if (activeTab !== "backfill" && !isProcessingAllPortals) return;
@@ -355,13 +361,15 @@ export function useWorkspaceController() {
   }, [state.status, activeTab]);
 
   useEffect(() => {
-    if (state.status !== "ready") return;
-    if (activeTab === "map") void refreshMapListings();
+    if (activeTab !== "map") return;
     return () => {
+      mapListingsRequested.current = false;
       mapRequests.cancel();
+      setMapListings([]);
+      setMapListingsError(null);
       setIsLoadingMapListings(false);
     };
-  }, [state.status, activeTab]);
+  }, [activeTab, mapRequests]);
 
   useEffect(() => {
     if (state.status !== "ready" || !showingDuplicateGroups) return;
@@ -372,9 +380,9 @@ export function useWorkspaceController() {
   useEffect(() => {
     if (activeTab !== "stats") return;
     setMarketStatsLoading(true);
+    setBuyerStatsStatus("loading");
     const params = new URLSearchParams();
     params.set("period", String(marketStatsPeriod));
-    params.set("buyer", "1");
     if (marketStatsFilters.minYear) params.set("minYear", marketStatsFilters.minYear);
     if (marketStatsFilters.minArea) params.set("minArea", marketStatsFilters.minArea);
     if (marketStatsFilters.maxArea) params.set("maxArea", marketStatsFilters.maxArea);
@@ -385,28 +393,43 @@ export function useWorkspaceController() {
       params.set("directions", marketStatsFilters.directions.join(","));
     const controller = new AbortController();
     setMarketStatsError(null);
-    apiFetch(`${apiBaseUrl}/api/market-stats?${params}`, { signal: controller.signal })
-      .then((response) =>
-        response.ok
-          ? response.json()
-          : Promise.reject(new Error("Nie udało się pobrać statystyk rynku.")),
-      )
-      .then((data: MarketStatsResponse) => {
-        if (!controller.signal.aborted) {
-          setMarketStats(data);
-          if (!hasActiveMarketFilters(marketStatsFilters)) setMarketStatsBaseline(data);
-        }
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted)
-          setMarketStatsError(
-            error instanceof Error ? error.message : "Nie udało się pobrać statystyk rynku.",
-          );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setMarketStatsLoading(false);
-      });
+    void loadStatistics();
     return () => controller.abort();
+
+    async function loadStatistics() {
+      let data: MarketStatsResponse;
+      try {
+        const response = await apiFetch(`${apiBaseUrl}/api/market-stats?${params}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Nie udało się pobrać statystyk rynku.");
+        data = await response.json();
+      } catch {
+        if (!controller.signal.aborted) {
+          setMarketStatsError("Nie udało się pobrać statystyk rynku.");
+          setMarketStatsLoading(false);
+        }
+        return;
+      }
+      if (controller.signal.aborted) return;
+      setMarketStats(data);
+      setMarketStatsLoading(false);
+      if (!hasActiveMarketFilters(marketStatsFilters)) setMarketStatsBaseline(data);
+
+      try {
+        const response = await apiFetch(`${apiBaseUrl}/api/market-stats/buyer?${params}`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Nie udało się pobrać monitora kupującego.");
+        const buyerMarket: NonNullable<MarketStatsResponse["buyerMarket"]> = await response.json();
+        if (!controller.signal.aborted) {
+          setMarketStats({ ...data, buyerMarket });
+          setBuyerStatsStatus("ready");
+        }
+      } catch {
+        if (!controller.signal.aborted) setBuyerStatsStatus("error");
+      }
+    }
   }, [activeTab, marketStatsFilters, marketStatsPeriod]);
 
   useEffect(() => {
@@ -549,6 +572,7 @@ export function useWorkspaceController() {
     marketStatsFilters,
     marketStats,
     marketStatsLoading,
+    buyerStatsStatus,
     marketStatsBaseline,
     statsPriceDelta,
     compareListings,
@@ -730,7 +754,7 @@ export function useWorkspaceController() {
   }
 
   async function refreshMapListings() {
-    if (activeTab === "map") await loadMapListings();
+    if (activeTab === "map" && mapListingsRequested.current) await loadMapListings();
   }
 
   async function applyFilters(
@@ -779,13 +803,14 @@ export function useWorkspaceController() {
   }
 
   async function loadMapListings() {
+    mapListingsRequested.current = true;
     await mapRequests.run(
       async (signal) => {
         const response = await apiFetch(`${apiBaseUrl}/api/listings/map`, {
           signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return (await response.json()) as ListingSummary[];
+        return (await response.json()) as MapListing[];
       },
       {
         start: () => {

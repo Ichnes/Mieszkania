@@ -38,6 +38,7 @@ export function MapPage({
           ) : null}
           <MapView
             listings={mapListings}
+            onLoadListings={model.loadMapListings}
             selectedListingId={selectedListing?.id}
             onOpen={openListing}
             workplaces={settings.workplaces}

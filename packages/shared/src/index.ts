@@ -456,6 +456,30 @@ export type ListingSummary = {
   potentialRelistingCount?: number;
 };
 
+export type MapListing = Pick<
+  ListingSummary,
+  | "id"
+  | "title"
+  | "sourceLabel"
+  | "city"
+  | "district"
+  | "neighborhood"
+  | "addressText"
+  | "priceLabel"
+  | "priceSource"
+  | "advertisedPriceLabel"
+  | "areaLabel"
+  | "roomsCount"
+  | "publishedAt"
+  | "firstSeenAt"
+  | "priceChangePercent"
+  | "isShortlisted"
+> & {
+  latitude: number;
+  longitude: number;
+  hasPhoto: boolean;
+};
+
 export type RelatedListingSummary = {
   sourceContactPhone?: string;
   isActive?: boolean;

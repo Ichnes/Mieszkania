@@ -11,14 +11,17 @@ const BuyerMarketPanel = lazy(() => import("./BuyerMarketPanel"));
 export function MarketStatsPanel({
   stats,
   loading,
+  buyerStatus,
   baseline,
   filters,
+  onRetryBuyer,
 }: {
   stats: MarketStatsResponse | null;
   loading: boolean;
+  buyerStatus: "loading" | "ready" | "error";
   filters: MarketStatsFilters;
   baseline: MarketStatsResponse | null;
-  onFiltersChange: (filters: MarketStatsFilters) => void;
+  onRetryBuyer: () => void;
 }) {
   if (loading || !stats)
     return (
@@ -65,19 +68,21 @@ export function MarketStatsPanel({
 
   return (
     <section className="stats-panel">
-      <nav className="stats-jumps" aria-label="Przejdź do analizy">
-        <a href="#lokalizacje">
-          <MapPin size={16} aria-hidden="true" /> Lokalizacje
-        </a>
-        {stats.buyerMarket && (
-          <a href="#segmenty">
-            <Grid2X2 size={16} aria-hidden="true" /> Segmenty
+      {buyerStatus !== "loading" && (
+        <nav className="stats-jumps" aria-label="Przejdź do analizy">
+          <a href="#lokalizacje">
+            <MapPin size={16} aria-hidden="true" /> Lokalizacje
           </a>
-        )}
-        <a href="#trendy">
-          <TrendingUp size={16} aria-hidden="true" /> Trendy
-        </a>
-      </nav>
+          {stats.buyerMarket && (
+            <a href="#segmenty">
+              <Grid2X2 size={16} aria-hidden="true" /> Segmenty
+            </a>
+          )}
+          <a href="#trendy">
+            <TrendingUp size={16} aria-hidden="true" /> Trendy
+          </a>
+        </nav>
+      )}
       <div className="section-topline">
         <div>
           <p className="eyebrow">
@@ -173,8 +178,24 @@ export function MarketStatsPanel({
             locations={locations}
           />
         </Suspense>
+      ) : buyerStatus === "loading" ? (
+        <p className="muted" role="status">
+          Ładowanie monitora kupującego…
+        </p>
       ) : (
         <>
+          {buyerStatus === "error" && (
+            <p role="alert">
+              Nie udało się pobrać monitora kupującego.{" "}
+              <button
+                type="button"
+                className="action-button secondary-button"
+                onClick={onRetryBuyer}
+              >
+                Spróbuj ponownie
+              </button>
+            </p>
+          )}
           {locations}
           <MarketTrends stats={stats} />
         </>

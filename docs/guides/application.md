@@ -33,6 +33,11 @@ nie czekają na ranking ofert ani odczyt kalendarza. Przejście do innej strony 
 oczekujący odczyt listy i podsumowań; powrót odświeża dane z zachowaniem zastosowanych
 filtrów, sortowania i strony wyników.
 
+Na **Mapie** punkty ofert wczytują się po ustawieniu pierwszego filtra. Mapa
+otoczenia w szczegółach wczytuje się przy przewinięciu do jej sekcji.
+W **Statystykach** podsumowanie rynku pojawia się wcześniej. Gdy **Monitor
+kupującego** nadal się wczytuje, można już zmienić okres lub filtry.
+
 Jeden przycisk wyboru okresu w wąskim pasku po prawej stronie podsumowania steruje wszystkimi
 czterema kafelkami: **7 dni**, **30 dni** i **60 dni** (domyślnie 7). **Nowe** pokazuje aktywne oferty pierwszy raz znalezione
 w wybranym okresie, a **Zmiany cen** — aktywne oferty ze zmianą ceny; kilka zmian

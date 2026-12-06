@@ -37,6 +37,7 @@ import type {
   ListingFeature,
   ListingFilters,
   ListingSummary,
+  MapListing,
   RcnListingStatistics,
   RcnPeriodMonths,
 } from "@mieszkania/shared";
@@ -224,7 +225,7 @@ export async function getListingsPage(
   return getListingsPageByScope("region", filters, onTiming);
 }
 
-export async function getMapListings() {
+export async function getMapListings(): Promise<MapListing[]> {
   const settings = await getFamilySettings();
   const minimumVisibleArea = settings.searchContract.minArea;
   const maximumVisiblePrice = settings.searchContract.maxPrice;
@@ -239,18 +240,17 @@ export async function getMapListings() {
       has_negotiated_price: boolean;
       district: string | null;
       neighborhood: string | null;
-      latitude: string | null;
-      longitude: string | null;
+      latitude: string;
+      longitude: string;
       is_shortlisted: boolean;
       previous_price_amount: string | null;
       new_price_amount: string | null;
-      coordinate_accuracy: "exact" | "approximate" | null;
       rooms: string | null;
       published_at: string | null;
       first_seen_at: string | null;
       address_text: string | null;
       area_sqm: string | null;
-      thumbnail_url: string | null;
+      has_photo: boolean;
     }>(
       `
       select
@@ -273,21 +273,15 @@ export async function getMapListings() {
         l.first_seen_at::text as first_seen_at,
         pe.previous_price_amount::text as previous_price_amount,
         pe.new_price_amount::text as new_price_amount,
-        case when l.latitude is null or l.longitude is null then null else 'approximate' end as coordinate_accuracy,
-        cover.source_url as thumbnail_url
+        exists (select 1 from listing_images li where li.listing_id = l.id) as has_photo
       from listings l
       join sources s on s.id = l.source_id
       left join listing_manual_overrides lmo on lmo.listing_id = l.id
       left join (${changedListingsSql("select id from listings where status='active' and hidden_duplicate_of_id is null")}) pe on pe.listing_id=l.id
-      left join lateral (
-        select li.source_url
-        from listing_images li
-        where li.listing_id = l.id
-        order by li.is_primary desc, li.position asc, li.created_at asc
-        limit 1
-      ) cover on true
       where l.status = 'active'
         and l.hidden_duplicate_of_id is null
+        and l.latitude is not null
+        and l.longitude is not null
         and coalesce(l.rooms, 0) <> 2
         and l.city = any($1::text[])
         and (${EFFECTIVE_PRICE_SQL} is null or ${EFFECTIVE_PRICE_SQL} <= ${maximumVisiblePrice})
@@ -306,27 +300,24 @@ export async function getMapListings() {
         ? `${Number(row.price_label).toLocaleString("pl-PL")} zł`
         : "Brak ceny",
       priceSource: row.has_negotiated_price ? ("negotiated" as const) : ("advertised" as const),
-      advertisedPriceLabel: row.advertised_price
-        ? formatCurrency(Number(row.advertised_price))
-        : undefined,
+      advertisedPriceLabel:
+        row.has_negotiated_price && row.advertised_price
+          ? formatCurrency(Number(row.advertised_price))
+          : undefined,
       areaLabel: row.area_sqm
         ? `${Number(row.area_sqm).toLocaleString("pl-PL", { maximumFractionDigits: 2 })} m2`
         : "Brak metrażu",
       district: row.district ?? "Brak dzielnicy",
       neighborhood: row.neighborhood ?? undefined,
       addressText: row.address_text ?? undefined,
-      latitude: row.latitude ? Number(row.latitude) : undefined,
-      longitude: row.longitude ? Number(row.longitude) : undefined,
+      latitude: Number(row.latitude),
+      longitude: Number(row.longitude),
       isShortlisted: row.is_shortlisted,
       roomsCount: row.rooms ? Number(row.rooms) : undefined,
       publishedAt: row.published_at ?? undefined,
       firstSeenAt: row.first_seen_at ?? undefined,
-      thumbnailUrl: row.thumbnail_url ?? undefined,
-      imageUrls: row.thumbnail_url ? [row.thumbnail_url] : [],
-      imageCount: row.thumbnail_url ? 1 : 0,
-      badges: [],
+      hasPhoto: row.has_photo,
       priceChangePercent: getPriceChangePercent(row),
-      coordinateAccuracy: row.coordinate_accuracy ?? undefined,
     }));
   });
 }

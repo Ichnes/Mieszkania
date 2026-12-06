@@ -22,6 +22,7 @@ export function StatisticsPage({
     | "marketStatsFilters"
     | "marketStats"
     | "marketStatsLoading"
+    | "buyerStatsStatus"
     | "marketStatsBaseline"
     | "statsPriceDelta"
   >;
@@ -38,6 +39,7 @@ export function StatisticsPage({
     marketStatsFilters,
     marketStats,
     marketStatsLoading,
+    buyerStatsStatus,
     marketStatsBaseline,
     statsPriceDelta,
   } = model;
@@ -86,9 +88,10 @@ export function StatisticsPage({
           <MarketStatsPanel
             stats={marketStats}
             loading={marketStatsLoading}
+            buyerStatus={buyerStatsStatus}
             filters={marketStatsFilters}
             baseline={marketStatsBaseline}
-            onFiltersChange={setMarketStatsFilters}
+            onRetryBuyer={() => setMarketStatsFilters({ ...marketStatsFilters })}
           />
         </>
       ) : null}

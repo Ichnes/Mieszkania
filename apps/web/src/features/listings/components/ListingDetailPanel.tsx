@@ -50,7 +50,7 @@ import { stringValue, toOptionalNumber } from "../../../shared/lib/input";
 import { tabClass } from "../../../shared/lib/ui";
 import { isValidMapPoint } from "../../map/lib/geometry";
 import { buildOsmSearchHref } from "../../map/lib/links";
-import { ListingTransitMap } from "../../map/ListingTransitMap";
+import { DeferredListingTransitMap } from "../../map/DeferredListingTransitMap";
 import { MortgageQuickPreview } from "../../mortgage/MortgageQuickPreview";
 import { createEmptyContactEventDraft, formatContactEvent } from "../lib/contact";
 import { ListingPriceHistory } from "./ListingPriceHistory";
@@ -483,7 +483,7 @@ export function ListingDetailPanel(input: {
     <div className="map-block detail-sidebar-box">
       <HeatingEvidence description={input.listing.description} />
       {isValidMapPoint(input.listing.latitude, input.listing.longitude) ? (
-        <ListingTransitMap listing={input.listing} />
+        <DeferredListingTransitMap listing={input.listing} />
       ) : (
         <div className="map-placeholder">
           Brak dokładnej lokalizacji. Możesz wyszukać adres w OpenStreetMap.

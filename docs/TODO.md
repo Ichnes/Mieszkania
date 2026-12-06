@@ -1,5 +1,15 @@
 # Bieżące zadania
 
+- [x] Wydajność widoków (6 grudnia). W Dockerze włączono gzip i cache wersjonowanych
+      skryptów i stylów. Karty korzystają z lokalnych miniatur WebP, mapa ofert
+      pobiera lżejszy zestaw danych po pierwszym filtrze, a mapa w szczegółach
+      wczytuje się przy przewinięciu. Podstawowe statystyki pojawiają się przed
+      monitorem kupującego. Transfer z lokalnego serwera na desktopie spadł
+      z 3,18 do 0,76 MB dla Ofert i z 6,38 do 0,94 MB dla Mapy przed filtrem.
+      Sprawdzono na 1440, 1024 i 390 px Oferty, szczegóły, Mapę, Statystyki,
+      Porównanie, Kredyt, Duplikaty, Aktualizację, Import i ustawienia oraz
+      symulowane logowanie na telefonie. Build w Dockerze, 403 testy API i 176
+      testów WWW przeszły. Pominięto 21 testów API.
 - [x] Licznik 24 h i audyt 700 ostatnio dodanych ofert (1–6 grudnia). Baza
       potwierdziła przekroczenie 2500 udanych sprawdzeń około trzech minut po
       starcie API, gdy automat podjął zaległą kolejkę. W 295 lokalnych rekordach
@@ -464,7 +474,9 @@
 - [x] Porównano starsze otwarte punkty z commitem `268b009`, raportem z 28 września i kodem kontaktów, oglądań oraz duplikatów. Starsze checkboxy poniżej są zapisem historycznym; aktualne pozostałości zebrano tutaj.
 - [x] Domknięte wcześniej: trwałość i różnice porównania, pokrycie ocen, niezależne ładowanie, zbiorczy monitoring, uproszczenie Aktualizacji, opcjonalny RCN, fokus/Escape, przegląd wizualny w emulacji, poprawki transportu Node/TLS, role/proxy, regresje opisów i odtwarzanie MSI.
 - [ ] Najwyższy priorytet danych: zweryfikować historyczne konflikty scaleń i historii. Poprzedni audyt wskazał 1739 grup z sygnałami rozbieżności i 218 podejrzanych historii; nie są to potwierdzone błędy ani nowy pomiar. Istnieją rozdzielanie i potwierdzanie grup; przyda się trwały status weryfikacji konkretnej rozbieżności oraz pochodzenie poprawnej wartości.
-- [ ] Wydajność: pierwszy ranking po unieważnieniu cache nadal wymaga obliczeń. Poprzedni pomiar: 8,1 s bez cache i 3,4 s z trwałym cache, bez nowego benchmarku w tym przeglądzie.
+- [ ] Skrócić pierwszy ranking po unieważnieniu cache. Pomiar 6 grudnia dla
+      3244 kandydatów dał 14,5 s przy pustym cache i 2,5–3,1 s po rozgrzaniu.
+      Najwięcej czasu zajęły punktacja i odczyt danych ze snapshotów.
 - [ ] Weryfikacja operacyjna: fizyczny telefon i długie partie importów. Potwierdzone ogrzewanie budynków i pokrycie sieci wymagają odpowiedniego źródła danych.
 - [ ] Propozycja utrzymaniowa: pełna kopia bazy i plików oraz sprawdzone odtworzenie na osobnej bazie. Istniejące kopie wybranych danych przy migracjach nie zastępują tego procesu.
 - [ ] Propozycja funkcjonalna: pytania na oglądanie na podstawie braków danych, z odpowiedzią, datą i źródłem; uzupełnia istniejące notatki i kalendarz.

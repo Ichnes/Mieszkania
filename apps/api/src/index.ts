@@ -3,7 +3,7 @@ import { pool } from "./db";
 import { initializeDatabase } from "./db/initialize";
 import { createApp } from "./http/app";
 import { registerWarsawStreetNames } from "./services/geography/address-normalization";
-import { getMarketStats } from "./services/market/market-stats";
+import { getBuyerMarketStats } from "./services/market/market-stats";
 import { pressureScope } from "./services/market/pressure-history";
 import { getFamilySettings } from "./services/settings/family-settings";
 
@@ -16,7 +16,7 @@ async function capturePressure() {
       "select 1 from market_pressure_daily where day=$1 and scope=$2",
       [day, pressureScope(searchContract, {}, days)],
     );
-    if (!saved.rowCount) await getMarketStats({ buyer: "1", period: String(days) });
+    if (!saved.rowCount) await getBuyerMarketStats({ period: String(days) });
   }
 }
 process.on("unhandledRejection", (error) =>

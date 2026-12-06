@@ -146,7 +146,7 @@ export function ListingImageSlide({
             <img
               key={imageUrl}
               className="listing-thumb"
-              src={imageUrl}
+              src={imageUrl.startsWith("/api/media/") ? `${imageUrl}?variant=card` : imageUrl}
               alt={`${listing.title}, zdjecie ${index + 1}`}
               loading={imagesReady ? "eager" : "lazy"}
               decoding="async"

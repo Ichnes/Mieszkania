@@ -23,9 +23,12 @@ import { getMarketSignals } from "./market-signals";
 import { getMarketPropertySegments } from "./market-property-segments";
 import { createStatsCache } from "./stats-cache";
 import type { SearchContract } from "@mieszkania/shared";
+import type { Pool } from "pg";
 import { hasExposureFilter, normalizeExposureDirections } from "@mieszkania/shared";
 
 const cachedStats = createStatsCache<MarketStatsResponse>();
+type BuyerStats = NonNullable<MarketStatsResponse["buyerMarket"]>;
+const cachedBuyerStats = createStatsCache<BuyerStats>();
 
 export type MarketStatsQuery = {
   buyer?: string;
@@ -39,10 +42,8 @@ export type MarketStatsQuery = {
   period?: string;
 };
 
-export async function getMarketStats(query: MarketStatsQuery): Promise<MarketStatsResponse> {
-  const { searchContract } = await getFamilySettings();
-  const key = JSON.stringify([
-    query.buyer === "1",
+function marketStatsKey(query: MarketStatsQuery, searchContract: SearchContract) {
+  return JSON.stringify([
     searchContract,
     query.period ?? "90",
     query.minYear ?? "",
@@ -53,7 +54,155 @@ export async function getMarketStats(query: MarketStatsQuery): Promise<MarketSta
     query.storage === "true",
     hasExposureFilter(query.directions) ? normalizeExposureDirections(query.directions) : [],
   ]);
-  return cachedStats(key, () => computeMarketStats(query, searchContract));
+}
+
+export async function getMarketStats(query: MarketStatsQuery): Promise<MarketStatsResponse> {
+  const { searchContract } = await getFamilySettings();
+  const key = marketStatsKey(query, searchContract);
+  const stats = cachedStats(key, () => computeMarketStats(query, searchContract));
+  if (query.buyer !== "1") return stats;
+  const [base, buyerMarket] = await Promise.all([
+    stats,
+    readBuyerMarketStats(key, query, searchContract),
+  ]);
+  return { ...base, buyerMarket };
+}
+
+export async function getBuyerMarketStats(query: MarketStatsQuery): Promise<BuyerStats> {
+  const { searchContract } = await getFamilySettings();
+  return readBuyerMarketStats(marketStatsKey(query, searchContract), query, searchContract);
+}
+
+function readBuyerMarketStats(
+  key: string,
+  query: MarketStatsQuery,
+  searchContract: SearchContract,
+) {
+  return cachedBuyerStats(key, () =>
+    withDb(async (db) => {
+      const { aliasedStatsFilters, locationMapping, periodDays } = await marketStatsScope(
+        db,
+        query,
+        searchContract,
+      );
+      return computeBuyerMarketStats(
+        db,
+        query,
+        searchContract,
+        aliasedStatsFilters,
+        locationMapping,
+        periodDays,
+      );
+    }),
+  );
+}
+
+async function marketStatsScope(db: Pool, query: MarketStatsQuery, searchContract: SearchContract) {
+  const minYear = Number(query.minYear);
+  const minArea = Math.max(searchContract.minArea, Number(query.minArea) || 0);
+  const maxArea = Number(query.maxArea);
+  const requestedPeriod = Number(query.period);
+  const periodDays = ([30, 60, 90, 180].includes(requestedPeriod) ? requestedPeriod : 90) as
+    | 30
+    | 60
+    | 90
+    | 180;
+  const scopeFilters = [
+    `price_amount >= ${searchContract.minPrice}`,
+    `price_amount <= ${searchContract.maxPrice}`,
+    `rooms >= ${searchContract.roomsMin}`,
+  ];
+  const statsFilters = [
+    ...scopeFilters,
+    "hidden_duplicate_of_id is null",
+    "coalesce(exclusion_reason, '') <> 'manual_rejected'",
+    Number.isFinite(minYear) && minYear > 0 ? `year_built >= ${Math.floor(minYear)}` : "",
+    Number.isFinite(minArea) && minArea > 0 ? `area_sqm >= ${minArea}` : "",
+    Number.isFinite(maxArea) && maxArea > 0 ? `area_sqm <= ${maxArea}` : "",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  let aliasedStatsFilters = statsFilters.replace(
+    /\b(hidden_duplicate_of_id|year_built|area_sqm|description|price_amount|rooms|exclusion_reason)\b/g,
+    "l.$1",
+  );
+  aliasedStatsFilters += await getMarketAmenityFilter(db, aliasedStatsFilters, query);
+  const locations = await db.query<{ district: string | null; neighborhood: string | null }>(
+    "select distinct district, neighborhood from listings where lower(city)='warszawa'",
+  );
+  const locationMapping = JSON.stringify(locations.rows.map(normalizeMarketLocation));
+  return { aliasedStatsFilters, locationMapping, periodDays, minArea, maxArea };
+}
+
+async function computeBuyerMarketStats(
+  db: Pool,
+  query: MarketStatsQuery,
+  searchContract: SearchContract,
+  aliasedStatsFilters: string,
+  locationMapping: string,
+  periodDays: 30 | 60 | 90 | 180,
+): Promise<BuyerStats> {
+  const buyerData = await getBuyerMarket(db, aliasedStatsFilters, locationMapping, periodDays);
+  async function loadPressure(days: number, data: Awaited<ReturnType<typeof getBuyerMarket>>) {
+    const captures = await recordPressure(
+      db,
+      pressureScope(searchContract, query, days),
+      data.today,
+      data.observations.filter((r) => r.end === null || r.end >= data.today - days),
+      days,
+    );
+    const replay = await replayHistory(db, searchContract, query, data.today, days);
+    return [...captures, ...replay];
+  }
+  const pressureFrames = await loadPressure(periodDays, buyerData);
+  const monthlyPressure: NonNullable<MarketStatsResponse["buyerMarket"]>["monthlyPressure"] = {};
+  const shorterPressure: NonNullable<MarketStatsResponse["buyerMarket"]>["shorterPressure"] = {};
+  const candidates = new Set([90, 60, 30].filter((n) => n < periodDays));
+  if (periodDays > 30) {
+    const { rows } = await db.query<{ day: number | null }>(
+      "select floor(extract(epoch from min(captured_at))/86400)::int as day from listing_snapshots",
+    );
+    if (rows[0]?.day != null) {
+      const growing = growingPressureWindow(periodDays, buyerData.today, rows[0].day);
+      // A one-day-shorter window can also measure supply from the first inventory.
+      for (const n of [growing, growing - 1]) if (n >= 30 && n < periodDays) candidates.add(n);
+    }
+  }
+  for (const days of [...candidates].sort((a, b) => b - a)) {
+    const monthly = [90, 60, 30].includes(days)
+      ? await loadPressure(days, buyerData)
+      : await replayHistory(db, searchContract, query, buyerData.today, days);
+    const current = monthly.filter((f) => f.day === buyerData.today);
+    for (const key of new Set(current.flatMap((f) => Object.keys(f.groups)))) {
+      if (shorterPressure[key]) continue;
+      const result = calibratedPressure(monthly, key, buyerData.today);
+      if (result.score !== null) {
+        const frame = current.find((f) => Boolean(f.replayed) === result.preliminary);
+        shorterPressure[key] = {
+          days,
+          score: result.score,
+          preliminary: result.preliminary,
+          coverage: result.coverage,
+          points: result.components.map((part) => part.points),
+          active: frame!.groups[key].active,
+        };
+      }
+    }
+    if (days !== 30) continue;
+    const dates = [...new Set(monthly.map((f) => f.day))]
+      .filter((d) => d > buyerData.today - periodDays)
+      .sort((a, b) => a - b);
+    for (const day of dates) {
+      const keys = new Set(
+        monthly.filter((f) => f.day === day).flatMap((f) => Object.keys(f.groups)),
+      );
+      for (const key of keys) {
+        const { score, preliminary } = calibratedPressure(monthly, key, day);
+        if (score !== null) (monthlyPressure[key] ??= []).push({ day, score, preliminary });
+      }
+    }
+  }
+  return { ...buyerData, pressureFrames, monthlyPressure, shorterPressure };
 }
 
 async function computeMarketStats(
@@ -61,39 +210,8 @@ async function computeMarketStats(
   searchContract: SearchContract,
 ): Promise<MarketStatsResponse> {
   return withDb(async (db) => {
-    const minYear = Number(query.minYear);
-    const minArea = Math.max(searchContract.minArea, Number(query.minArea) || 0);
-    const maxArea = Number(query.maxArea);
-    const requestedPeriod = Number(query.period);
-    const periodDays = ([30, 60, 90, 180].includes(requestedPeriod) ? requestedPeriod : 90) as
-      | 30
-      | 60
-      | 90
-      | 180;
-    const scopeFilters = [
-      `price_amount >= ${searchContract.minPrice}`,
-      `price_amount <= ${searchContract.maxPrice}`,
-      `rooms >= ${searchContract.roomsMin}`,
-    ];
-    const statsFilters = [
-      ...scopeFilters,
-      "hidden_duplicate_of_id is null",
-      "coalesce(exclusion_reason, '') <> 'manual_rejected'",
-      Number.isFinite(minYear) && minYear > 0 ? `year_built >= ${Math.floor(minYear)}` : "",
-      Number.isFinite(minArea) && minArea > 0 ? `area_sqm >= ${minArea}` : "",
-      Number.isFinite(maxArea) && maxArea > 0 ? `area_sqm <= ${maxArea}` : "",
-    ]
-      .filter(Boolean)
-      .join(" and ");
-    let aliasedStatsFilters = statsFilters.replace(
-      /\b(hidden_duplicate_of_id|year_built|area_sqm|description|price_amount|rooms|exclusion_reason)\b/g,
-      "l.$1",
-    );
-    aliasedStatsFilters += await getMarketAmenityFilter(db, aliasedStatsFilters, query);
-    const locations = await db.query<{ district: string | null; neighborhood: string | null }>(
-      "select distinct district, neighborhood from listings where lower(city)='warszawa'",
-    );
-    const locationMapping = JSON.stringify(locations.rows.map(normalizeMarketLocation));
+    const { aliasedStatsFilters, locationMapping, periodDays, minArea, maxArea } =
+      await marketStatsScope(db, query, searchContract);
     const [
       totals,
       districts,
@@ -109,7 +227,6 @@ async function computeMarketStats(
       boundaries,
       { signals, changesByDistrict },
       propertySegments,
-      buyerData,
     ] = await Promise.all([
       db.query<{
         active: string;
@@ -189,75 +306,7 @@ async function computeMarketStats(
       ),
       getMarketSignals(db, aliasedStatsFilters, periodDays, locationMapping),
       getMarketPropertySegments(db, aliasedStatsFilters, periodDays),
-      query.buyer === "1"
-        ? getBuyerMarket(db, aliasedStatsFilters, locationMapping, periodDays)
-        : undefined,
     ]);
-    async function loadPressure(days: number, data: NonNullable<typeof buyerData>) {
-      const captures = await recordPressure(
-        db,
-        pressureScope(searchContract, query, days),
-        data.today,
-        data.observations.filter((r) => r.end === null || r.end >= data.today - days),
-        days,
-      );
-      const replay = await replayHistory(db, searchContract, query, data.today, days);
-      return [...captures, ...replay];
-    }
-    let buyerMarket: MarketStatsResponse["buyerMarket"];
-    if (buyerData) {
-      const pressureFrames = await loadPressure(periodDays, buyerData);
-      const monthlyPressure: NonNullable<MarketStatsResponse["buyerMarket"]>["monthlyPressure"] =
-        {};
-      const shorterPressure: NonNullable<MarketStatsResponse["buyerMarket"]>["shorterPressure"] =
-        {};
-      const candidates = new Set([90, 60, 30].filter((n) => n < periodDays));
-      if (periodDays > 30) {
-        const { rows } = await db.query<{ day: number | null }>(
-          "select floor(extract(epoch from min(captured_at))/86400)::int as day from listing_snapshots",
-        );
-        if (rows[0]?.day != null) {
-          const growing = growingPressureWindow(periodDays, buyerData.today, rows[0].day);
-          // A one-day-shorter window can also measure supply from the first inventory.
-          for (const n of [growing, growing - 1]) if (n >= 30 && n < periodDays) candidates.add(n);
-        }
-      }
-      for (const days of [...candidates].sort((a, b) => b - a)) {
-        const monthly = [90, 60, 30].includes(days)
-          ? await loadPressure(days, buyerData)
-          : await replayHistory(db, searchContract, query, buyerData.today, days);
-        const current = monthly.filter((f) => f.day === buyerData.today);
-        for (const key of new Set(current.flatMap((f) => Object.keys(f.groups)))) {
-          if (shorterPressure[key]) continue;
-          const result = calibratedPressure(monthly, key, buyerData.today);
-          if (result.score !== null) {
-            const frame = current.find((f) => Boolean(f.replayed) === result.preliminary);
-            shorterPressure[key] = {
-              days,
-              score: result.score,
-              preliminary: result.preliminary,
-              coverage: result.coverage,
-              points: result.components.map((part) => part.points),
-              active: frame!.groups[key].active,
-            };
-          }
-        }
-        if (days !== 30) continue;
-        const dates = [...new Set(monthly.map((f) => f.day))]
-          .filter((d) => d > buyerData.today - periodDays)
-          .sort((a, b) => a - b);
-        for (const day of dates) {
-          const keys = new Set(
-            monthly.filter((f) => f.day === day).flatMap((f) => Object.keys(f.groups)),
-          );
-          for (const key of keys) {
-            const { score, preliminary } = calibratedPressure(monthly, key, day);
-            if (score !== null) (monthlyPressure[key] ??= []).push({ day, score, preliminary });
-          }
-        }
-      }
-      buyerMarket = { ...buyerData, pressureFrames, monthlyPressure, shorterPressure };
-    }
     const t = totals.rows[0] ?? ({} as any);
     const c = comparison.rows[0] ?? ({} as any);
     const percentChange = (current: number, previous: number) =>
@@ -285,7 +334,6 @@ async function computeMarketStats(
       minimumSampleSize: MIN_MARKET_SAMPLE,
       scope: { ...searchContract, minArea, maxArea: maxArea > 0 ? maxArea : undefined },
       signals,
-      buyerMarket,
       totals: {
         active: Number(t.active ?? 0),
         archived: Number(t.archived ?? 0),

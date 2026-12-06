@@ -4,7 +4,11 @@ import { extname } from "node:path";
 import "../../config";
 import { findMediaFilePathAsync, getListingImages } from "../../services/media/image-repository";
 import { backfillListingMedia } from "../../services/media/media-downloader";
-import { getMapThumbnail, getRemoteMapThumbnail } from "../../services/media/map-thumbnail";
+import {
+  getLocalThumbnail,
+  getMapThumbnail,
+  getRemoteMapThumbnail,
+} from "../../services/media/map-thumbnail";
 import { getDuplicateListingPreviews } from "../../services/media/listing-preview";
 
 export function registerMediaRoutes(app: FastifyInstance) {
@@ -70,8 +74,12 @@ export function registerMediaRoutes(app: FastifyInstance) {
         return { message: "Media not found" };
       }
 
-      const thumbnail = request.query.variant === "map";
-      const bytes = thumbnail ? await getMapThumbnail(filePath) : await readFile(filePath);
+      const { variant } = request.query;
+      const thumbnail =
+        variant === "map" || variant === "card"
+          ? await getLocalThumbnail(filePath, variant).catch(() => undefined)
+          : undefined;
+      const bytes = thumbnail ?? (await readFile(filePath));
       reply.header("Content-Type", thumbnail ? "image/webp" : getMimeType(filePath));
       reply.header("Cache-Control", "private, max-age=3600");
       reply.header("X-Content-Type-Options", "nosniff");

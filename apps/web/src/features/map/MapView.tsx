@@ -4,12 +4,11 @@ import { tramColor, selectedTramColor, tramStopStyle } from "./lib/tram-style";
 import { createTramStopPopup } from "./lib/tram-popup";
 import { apiBaseUrl } from "../../shared/lib/api";
 import { warsawRailwayMap, warsawTramwayMap } from "@mieszkania/shared/transport";
-import type { FamilySettings, ListingSummary } from "@mieszkania/shared";
+import type { FamilySettings, MapListing } from "@mieszkania/shared";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FullscreenFrame, useMapResize } from "../../shared/components/FullscreenFrame";
 import { escapeHtml } from "../../shared/lib/text";
-import { ListingBadgeRow } from "../listings/components/ListingBadgeRow";
 import { metroLineColors, warsawDistrictCoordinates, warsawMetroLines } from "./data/transit";
 import { isValidMapPoint } from "./lib/geometry";
 import { ensureLeafletLoaded } from "./lib/leaflet";
@@ -20,8 +19,9 @@ import { mapRailStations } from "./lib/rail-stations";
 import { MapCoordinate, MetroMapLine } from "./types";
 
 export function MapView(input: {
-  listings: ListingSummary[];
+  listings: MapListing[];
   selectedListingId?: string;
+  onLoadListings: () => Promise<void>;
   onOpen: (listingId: string) => void | Promise<void>;
   workplaces?: FamilySettings["workplaces"];
   isLoading: boolean;
@@ -31,6 +31,7 @@ export function MapView(input: {
   const layerRef = useRef<any>(null);
   const onOpenRef = useRef(input.onOpen);
   const hasFittedInitialBoundsRef = useRef(false);
+  const requestedListingsRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapAttempt, setMapAttempt] = useState(0);
@@ -62,6 +63,12 @@ export function MapView(input: {
     maximumArea ||
     offerSearch.trim(),
   );
+  const { onLoadListings } = input;
+  useEffect(() => {
+    if (!hasListingFilters || requestedListingsRef.current) return;
+    requestedListingsRef.current = true;
+    void onLoadListings();
+  }, [hasListingFilters, onLoadListings]);
   const geoListings = useMemo(
     () =>
       !hasListingFilters
@@ -637,7 +644,6 @@ export function MapView(input: {
                 {listing.priceLabel}
                 {listing.priceSource === "negotiated" ? " · Cena po negocjacjach" : ""}
               </p>
-              <ListingBadgeRow badges={(listing.badges ?? []).slice(0, 3)} />
             </article>
           ))}
           {geoListings.length > 50 && (

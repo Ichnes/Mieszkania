@@ -1,4 +1,4 @@
-import type { ListingSummary } from "@mieszkania/shared";
+import type { MapListing } from "@mieszkania/shared";
 import { mapOfferIconHtml } from "./leaflet";
 import { buildMapListingPreview } from "./previews";
 
@@ -21,7 +21,7 @@ export function groupMapOffers<T>(
 
 export function attachOfferLayer(
   map: any,
-  listings: ListingSummary[],
+  listings: MapListing[],
   onOpen: (id: string) => void,
   apiBaseUrl = "",
 ) {
@@ -100,7 +100,7 @@ export function attachOfferLayer(
         closeTimer = setTimeout(() => marker.closeTooltip(), 250);
       };
       marker.bindTooltip(
-        (() => {
+        () => {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "map-offer-preview-link";
@@ -115,7 +115,7 @@ export function attachOfferLayer(
             onOpen(item.id);
           });
           return button;
-        })(),
+        },
         {
           className: "listing-map-tooltip",
           direction: "top",

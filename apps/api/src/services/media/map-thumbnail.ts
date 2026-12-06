@@ -7,13 +7,23 @@ import { fetchMedia } from "./media-downloader";
 
 const pending = new Map<string, Promise<Buffer>>();
 const cacheRoot = join(storageRoot, "map-thumbnails");
+const sizes = {
+  map: { width: 384, height: 240, quality: 65 },
+  card: { width: 640, height: 480, quality: 70 },
+} as const;
+type ThumbnailVariant = keyof typeof sizes;
 
-export async function getMapThumbnail(filePath: string) {
+export async function getLocalThumbnail(filePath: string, variant: ThumbnailVariant) {
   const file = await stat(filePath);
+  const { width, height } = sizes[variant];
   const key = createHash("sha256")
-    .update(`${filePath}:${file.size}:${file.mtimeMs}:384x240-v1`)
+    .update(`${filePath}:${file.size}:${file.mtimeMs}:${width}x${height}-v1`)
     .digest("hex");
-  return cachedThumbnail(key, async () => filePath);
+  return cachedThumbnail(key, async () => filePath, variant);
+}
+
+export function getMapThumbnail(filePath: string) {
+  return getLocalThumbnail(filePath, "map");
 }
 
 // URL comes exclusively from the listing's stored image record, never a request parameter.
@@ -51,6 +61,7 @@ export async function getRemoteMapThumbnail(sourceUrl: string) {
       }
       return Buffer.concat(chunks);
     },
+    "map",
     7 * 24 * 60 * 60 * 1000,
   );
 }
@@ -58,6 +69,7 @@ export async function getRemoteMapThumbnail(sourceUrl: string) {
 async function cachedThumbnail(
   key: string,
   input: () => Promise<string | Buffer>,
+  variant: ThumbnailVariant,
   maximumAge = Infinity,
 ) {
   const cachedPath = join(cacheRoot, `${key}.webp`);
@@ -70,10 +82,11 @@ async function cachedThumbnail(
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
+      const { width, height, quality } = sizes[variant];
       const bytes = await sharp(await input(), { limitInputPixels: 80_000_000 })
         .rotate()
-        .resize({ width: 384, height: 240, fit: "cover", withoutEnlargement: true })
-        .webp({ quality: 65 })
+        .resize({ width, height, fit: "cover", withoutEnlargement: true })
+        .webp({ quality })
         .toBuffer();
       await mkdir(cacheRoot, { recursive: true });
       const temporaryPath = `${cachedPath}.${process.pid}.tmp`;
