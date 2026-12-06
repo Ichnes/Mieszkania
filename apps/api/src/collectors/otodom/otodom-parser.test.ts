@@ -122,6 +122,30 @@ test("does not append listing prose to a street extracted from the description",
   assert.equal(parsed.addressText, "Lubelska, Warszawa");
 });
 
+test("recognizes an explicit developer sale and preserves resale listings in developer condition", async () => {
+  const parser = new OtodomParser();
+  for (const [description, expected] of [
+    [
+      "Zakup bezpośrednio od dewelopera. Mieszkanie jest sprzedawane w stanie deweloperskim.",
+      "primary",
+    ],
+    [
+      "Mieszkanie jest sprzedawane w stanie deweloperskim. Właściciel kupił je od dewelopera.",
+      "secondary",
+    ],
+  ] as const) {
+    const data = {
+      props: { pageProps: { ad: { description, attributes: { market: "secondary" } } } },
+    };
+    const parsed = await parser.parse({
+      url: "https://www.otodom.pl/pl/oferta/test-ID4market",
+      statusCode: 200,
+      html: `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`,
+    });
+    assert.equal(parsed.marketType, expected);
+  }
+});
+
 test("terminal Otodom ID wins over idealny, widok and tracking parameters", async () => {
   const url = "https://www.otodom.pl/pl/oferta/sluzew-idealny-dla-rodziny-ID4BSBL";
   assert.equal(extractOtodomExternalId(url + "?tracking=IDwrong#IDother"), "otodom-4BSBL");

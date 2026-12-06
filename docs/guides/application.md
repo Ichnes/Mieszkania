@@ -311,6 +311,13 @@ i „architekta”, „dwie łazienki” i „2 łazienki”).
 
 Portale: Otodom, Gratka, OLX, Nieruchomości-online, Domiporta, Maxon, Adresowo i Morizon.
 
+Licznik **sprawdzonych w ostatnich 24 h** obejmuje oferty, których dane API
+pobrało lub odświeżyło w tym czasie, z pominięciem sprzedanych i usuniętych.
+Po uruchomieniu API włączony automat od razu podejmuje zaległe sprawdzenia,
+więc licznik może szybko wzrosnąć po przerwie. Zaległe sprawdzenie dotyczy
+przede wszystkim ceny i dostępności. Aplikacja zachowuje zapisane opisy,
+zdjęcia i uzupełnione pola.
+
 W **Aktualizacji** liczniki kolejek ośmiu portali są pobierane jednym wspólnym odczytem.
 Po zakończeniu odczytu aplikacja czeka 5 sekund, gdy kolejki mają pracę, lub 30 sekund,
 gdy są bezczynne albo automat jest wstrzymany i nic się już nie przetwarza.

@@ -1,5 +1,9 @@
 import { extractOtodomFloorPlans, imageIdentity } from "./otodom-floor-plans";
-import { sanitizeStreetCandidate } from "../../services/geography/address-normalization";
+import {
+  hasWarsawStreetCatalog,
+  sanitizeStreetCandidate,
+} from "../../services/geography/address-normalization";
+import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
 import { descriptionText } from "../description-text";
 import type { FetchedListingDocument, ListingParser, ParsedListing } from "../types";
 import { extractOtodomExternalId } from "./otodom-url";
@@ -58,11 +62,21 @@ export class OtodomParser implements ListingParser {
       breadcrumbNeighborhood,
       inferDistrictFromText(title),
     );
-    const street = firstString(
-      readString(addressNode, "streetAddress"),
-      extractStreetFromText(description),
-      extractStreetFromText(locationLabel),
-    );
+    const portalStreet = readString(addressNode, "streetAddress");
+    const street =
+      normalizePolish(city) === "warszawa" && hasWarsawStreetCatalog()
+        ? (resolveCataloguedWarsawListingAddress({
+            city,
+            title,
+            description,
+            district,
+            street: portalStreet,
+          })?.street ?? null)
+        : firstString(
+            portalStreet,
+            extractStreetFromText(description),
+            extractStreetFromText(locationLabel),
+          );
     const priceAmount = firstNumber(
       readNumber(adNode, "target", "Price"),
       readNumber(getRecordAtPath(productNode, ["offers"]), "price"),
@@ -112,6 +126,7 @@ export class OtodomParser implements ListingParser {
       readString(adNode, "attributes", "market"),
       readString(productNode, "offers", "availability"),
       document.url,
+      description,
     );
     const latitude = firstNumber(
       readNumber(geoNode, "latitude"),
@@ -504,13 +519,29 @@ function inferDistrictFromText(text: string | null | undefined) {
   return found ? titleCase(found) : null;
 }
 
-function inferMarketType(market: string | null, availability: string | null, url: string) {
+function inferMarketType(
+  market: string | null,
+  availability: string | null,
+  url: string,
+  description: string | null,
+) {
   const normalizedMarket = normalizePolish(market ?? "");
 
   if (normalizedMarket.includes("primary") || normalizedMarket.includes("pierw")) {
     return "primary" as const;
   }
 
+  const text = normalizePolish(description ?? "").replace(/\s+/g, " ");
+  if (
+    /\b(?:mieszkanie|lokal|apartament) (?:jest )?sprzedawan[ey] w stanie deweloperskim\b/.test(
+      text,
+    ) &&
+    /\b(?:zakup bezposrednio od dewelopera|to oferta (?:unikatowa )?na rynku pierwotnym|to oferta mieszkania deweloperskiego)\b/.test(
+      text,
+    )
+  ) {
+    return "primary" as const;
+  }
   if (normalizedMarket.includes("secondary") || normalizedMarket.includes("wtor")) {
     return "secondary" as const;
   }

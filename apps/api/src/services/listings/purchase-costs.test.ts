@@ -286,3 +286,10 @@ test("included amenities before a summary apartment price do not double the pric
     },
   );
 });
+test("reports the per-space price for optional parking sold in any quantity", () => {
+  const costs = parse(
+    "Możliwość nabycia trzech zewnętrznych miejsc postojowych – dodatkowo płatnych w cenie 15 000 za jedno (zakup opcjonalny, w dowolnej ilości).",
+  );
+  assert.equal(costs.garage, undefined);
+  assert.match(costs.warnings?.[0] ?? "", /15\s000 zł za sztukę/);
+});

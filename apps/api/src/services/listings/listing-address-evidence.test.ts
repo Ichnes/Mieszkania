@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GratkaParser } from "../../collectors/gratka/gratka-parser";
+import { OtodomParser } from "../../collectors/otodom/otodom-parser";
 import {
   registerWarsawStreetNames,
   sanitizeStreetCandidate,
@@ -14,6 +15,8 @@ registerWarsawStreetNames([
   "Światowida",
   "Starego Doktora",
   { name: "Aleje Jerozolimskie", district: "Ochota" },
+  { name: "Przejazd", district: "Mokotów" },
+  { name: "Bukowińska", district: "Mokotów" },
 ]);
 
 test("ignores listing features in the street field and takes a catalogued street from the description", () => {
@@ -110,4 +113,25 @@ test("Gratka resolves a real street before offering its address to the geocoder"
   });
   assert.equal(result.street, "Strumykowa");
   assert.equal(result.addressText, "Strumykowa, Tarchomin, Warszawa");
+});
+
+test("Otodom uses a Warsaw property's street without promoting the office address", async () => {
+  const parser = new OtodomParser();
+  for (const [streetAddress, expected] of [
+    ["Bukowińska", "Bukowińska"],
+    [undefined, undefined],
+  ] as const) {
+    const data = {
+      "@type": "Product",
+      name: "Mieszkanie na Mokotowie",
+      description: "Zapraszamy na prezentację. Spółka z siedzibą w Warszawie przy ul. Przejazd 4.",
+      address: { addressLocality: "Warszawa", streetAddress },
+    };
+    const parsed = await parser.parse({
+      url: "https://www.otodom.pl/pl/oferta/test-ID4street",
+      statusCode: 200,
+      html: `<script type="application/ld+json">${JSON.stringify(data)}</script>`,
+    });
+    assert.equal(parsed.street, expected);
+  }
 });

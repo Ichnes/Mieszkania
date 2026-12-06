@@ -1,5 +1,16 @@
 # Bieżące zadania
 
+- [x] Licznik 24 h i audyt 700 ostatnio dodanych ofert (1–6 grudnia). Baza
+      potwierdziła przekroczenie 2500 udanych sprawdzeń około trzech minut po
+      starcie API, gdy automat podjął zaległą kolejkę. W 295 lokalnych rekordach
+      przywrócono 224 opisy z akapitami, poprawiono 82 adresy, 4 pinezki,
+      32 metraże z ceną za m² i 9 typów rynku. Otodom rozpoznaje adres mieszkania
+      bez adresu biura oraz jednoznaczną sprzedaż deweloperską. Opcjonalne
+      miejsca po 15 000 zł za sztukę są widoczne bez doliczania do ceny lokalu.
+      Sprawdzono 700 rekordów w bazie oraz 298 odpowiedzi API. Build, 403 testy
+      API i 176 testów WWW przeszły. Pominięto 21 testów API. Nierozstrzygnięte
+      rozbieżności portali i cztery ogłoszenia Gratki bez galerii opisano
+      w prywatnym raporcie.
 - [x] Audyt ostatnich 400 rekordów według daty dodania (1–3 grudnia). Dla każdego
       porównano dane z archiwalnym HTML. W 320 rekordach przywrócono 314 opisów
       z akapitami i poprawiono 57 metraży wraz z ceną za m², 6 typów rynku,

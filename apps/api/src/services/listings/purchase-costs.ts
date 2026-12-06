@@ -271,7 +271,7 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
   const optionalParkingPrices = new Set<number>();
   const includedInBundle = { garage: false, storage: false };
   for (const match of text.matchAll(
-    /(\d{1,3}(?:,\d{3})+|\d{1,3}(?:[ .]\d{3})+|\d{1,7})(?:[,.](\d{1,2}))?\s*(tys(?:iecy|\.)?\b|pln\b|zl(?:otych|ote|oty)?\b|,\s*-|(?=za\s+(?:jedno\s+)?miejsce\b))/g,
+    /(\d{1,3}(?:,\d{3})+|\d{1,3}(?:[ .]\d{3})+|\d{1,7})(?:[,.](\d{1,2}))?\s*(tys(?:iecy|\.)?\b|pln\b|zl(?:otych|ote|oty)?\b|,\s*-|(?=za\s+(?:jedno\s+)?miejsce\b|za jedno\s*\(zakup opcjonalny\b))/g,
   )) {
     const index = match.index!;
     const clauses = text
@@ -428,14 +428,20 @@ export function extractAdditionalPurchaseCosts(description: string): PurchaseCos
     if (!Number.isFinite(amount) || amount < 1000) continue;
     if (mentioned.garage && !/obowiazk|obligatoryj/.test(before + after)) {
       if (optionalParkingPrices.has(amount)) continue;
+      const optionalPerSpace = /^\s*za jedno(?: miejsce)?\s*\(zakup opcjonalny\b/.test(after);
       if (
+        optionalPerSpace ||
         /\bmozliwosc\s+(?:dokupienia|zakupu)\s+(?:miejsca|(?:wolno stojacego )?garazu)\b/.test(
           before,
         )
       ) {
         optionalParkingPrices.add(amount);
         const price = new Intl.NumberFormat("pl-PL").format(amount);
-        (result.warnings ??= []).push(`Opcjonalny parking lub garaż kosztuje ${price} zł.`);
+        (result.warnings ??= []).push(
+          optionalPerSpace
+            ? `Opcjonalne miejsce postojowe kosztuje ${price} zł za sztukę.`
+            : `Opcjonalny parking lub garaż kosztuje ${price} zł.`,
+        );
         continue;
       }
     }
