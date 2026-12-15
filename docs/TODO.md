@@ -1,5 +1,19 @@
 # Bieżące zadania
 
+- [x] Audyt 700 ostatnio dodanych ofert (10–15 grudnia). Dla 700 rekordów
+      sprawdzono zapis w bazie, archiwalny HTML, wynik importu i szczegóły API.
+      Udokumentowano co najmniej 79 publikacji z błędem lub brakującym
+      ostrzeżeniem, w tym 32 z doliczonymi opcjami, 10 z pominiętą jawną
+      dopłatą, 2 z podwójnym doliczeniem ceny mieszkania, 10 z czynszem
+      0 zł mimo kwoty w opisie i 3 rekordy Morizon ze stron wyników.
+      Przeszło 129 testów. Raport i lista rekordów są w prywatnym katalogu
+      audytu. Audyt nie zmieniał bazy ani działania aplikacji.
+- [ ] Poprawki po audycie z 15 grudnia. Zablokować zapis stron wyników Morizon
+      i zweryfikować trzy aktywne rekordy. Poprawić przypisanie kwot do
+      mieszkania i dopłat oraz wskazania czynszu, powierzchni z komórką,
+      piętra, liczby pokoi, wykończenia, zakupu gotówkowego i dokładności
+      pinezki. Ponownie sprawdzić próbkę audytu.
+
 - [x] Wydajność widoków (6 grudnia). W Dockerze włączono gzip i cache wersjonowanych
       skryptów i stylów. Karty korzystają z lokalnych miniatur WebP, mapa ofert
       pobiera lżejszy zestaw danych po pierwszym filtrze, a mapa w szczegółach
