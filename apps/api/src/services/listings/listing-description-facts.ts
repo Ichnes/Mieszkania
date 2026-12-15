@@ -208,7 +208,10 @@ export function statedApartmentArea(description: string) {
   return areas.size === 1 ? [...areas][0] : undefined;
 }
 
-function areaWithoutSeparateStorage(area: number | undefined, description: string | undefined) {
+export function areaWithoutSeparateStorage(
+  area: number | undefined,
+  description: string | undefined,
+) {
   if (!area || !description) return area;
   const flat = statedApartmentArea(description);
   if (!flat || flat >= area) return area;
@@ -217,7 +220,7 @@ function areaWithoutSeparateStorage(area: number | undefined, description: strin
     /\blaczna powierzchnia (?:obu pomieszczen|mieszkania i komorki(?: lokatorskiej)?)\s*(?:wynosi|:)\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*m(?:²|2|kw)(?![\p{L}\d])/u,
   )?.[1];
   const attached = text.match(
-    /\bkomorka lokatorska o powierzchni\s+(\d{1,2}(?:[.,]\d{1,2})?)\s*m(?:²|2|kw)(?![\p{L}\d])/u,
+    /\bkomorka lokatorska(?:\s+o powierzchni|\s*:)\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*m(?:²|2|kw)(?![\p{L}\d])/u,
   )?.[1];
   if (!combined || !attached) return area;
   const total = Number(combined.replace(",", "."));
@@ -233,7 +236,9 @@ export function inferBuildingDetails(description: string) {
   const explicitFraction =
     text.match(
       /\b(?:pietr(?:o|ze)?|poziom)\s*[:,-]?\s*(parter|\d{1,2})\s*(?:\/|z)\s*(\d{1,2})\b/,
-    ) ?? text.match(/\b(?:na\s+)?(\d{1,2})\.?\s*pietr(?:ze|o)\s+(?:z|w)\s+(\d{1,2})\b/);
+    ) ??
+    text.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\.?\s*pietr(?:ze|o)\b/) ??
+    text.match(/\b(?:na\s+)?(\d{1,2})\.?\s*pietr(?:ze|o)\s+(?:z|w)\s+(\d{1,2})\b/);
   const ordinalFloors: Array<[string, number]> = [
     ["pierwsz", 1],
     ["drug", 2],
@@ -246,14 +251,18 @@ export function inferBuildingDetails(description: string) {
     ["dziewiat", 9],
     ["dziesiat", 10],
   ];
-  const hasGroundFloor = hasApartmentGroundFloor(text);
+  const mentionsTopFloor =
+    /\b(?:usytuowan\w*|polozon\w*|znajduj\w*\s+sie)\s+na\s+ostatnim\s+pietrze\b/.test(text);
+  const hasGroundFloor = !mentionsTopFloor && hasApartmentGroundFloor(text);
   const labeledFloor = text.match(/\bpietro\s*:\s*(-?\d{1,2}|parter)\b/)?.[1];
   const floorFromLabel =
     labeledFloor === "parter" ? 0 : labeledFloor ? Number(labeledFloor) : undefined;
   const floorFromOrdinal = ordinalFloors.find(([stem]) =>
     new RegExp(`\\b${stem}\\w*\\s+pietr(?:ze|o)\\b`).test(text),
   )?.[1];
-  const floorFromNumber = text.match(/\b(?:na\s+)?(\d{1,2})(?:\.|-\w+)?\s+pietr(?:ze|o)\b/)?.[1];
+  const floorPair = text.match(/\b(\d{1,2})\.?\s+(?:i|oraz)\s+(\d{1,2})\.?\s+pietr(?:ze|o)\b/);
+  const floorFromNumber =
+    floorPair?.[1] ?? text.match(/\b(?:na\s+)?(\d{1,2})(?:\.|-\w+)?\s+pietr(?:ze|o)\b/)?.[1];
   const totalFloorWords: Array<[string, number]> = [
     ["jedno", 1],
     ["dwu", 2],
@@ -311,6 +320,7 @@ export function inferBuildingDetails(description: string) {
             ? Number(floorsInSentence)
             : lastFloor)),
     yearBuilt,
+    ...(floorPair ? { occupiedFloors: [Number(floorPair[1]), Number(floorPair[2])] } : {}),
   };
 }
 

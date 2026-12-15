@@ -8,11 +8,33 @@
       0 zł mimo kwoty w opisie i 3 rekordy Morizon ze stron wyników.
       Przeszło 129 testów. Raport i lista rekordów są w prywatnym katalogu
       audytu. Audyt nie zmieniał bazy ani działania aplikacji.
-- [ ] Poprawki po audycie z 15 grudnia. Zablokować zapis stron wyników Morizon
-      i zweryfikować trzy aktywne rekordy. Poprawić przypisanie kwot do
-      mieszkania i dopłat oraz wskazania czynszu, powierzchni z komórką,
-      piętra, liczby pokoi, wykończenia, zakupu gotówkowego i dokładności
-      pinezki. Ponownie sprawdzić próbkę audytu.
+- [x] Poprawki po audycie z 15 grudnia i druga, rozłączna próba 700 ofert.
+      Zablokowano strony wyników Morizon, uzgodniono cenę mieszkania i
+      pakietu, oddzielono dodatki opcjonalne od sumy, usunięto podstawiane
+      przez portal zero czynszu i poprawiono odczyt pięter, powierzchni
+      z komórką, pokoi, remontu, gotówki i dokładności pinezki w szczegółach.
+      Porównano 1400 rekordów z HTML i API, a nowe reguły zmieniły obliczone
+      dopłaty w 58 publikacjach z obu prób. W drugiej próbie liczba czerwonych
+      fragmentów spadła z 236 do 133. Poza czerwonym pokazano m.in. neutralny
+      stan deweloperski, odświeżenie i dostępne opcje zakupu.
+- [x] Top 700 „Wymarzone mieszkanie” i audyt logiczny całej bazy
+      (26 376 pozycji). Przywrócono m.in. cenę 3,15 mln zł zamiast 769 tys. zł
+      i wyłączono wpływ fałszywych zmian ceny. Zmieniono 43 publikacje w bazie,
+      w tym 36 indywidualnych cen źródłowych, zarchiwizowano trzy błędne importy
+      Morizon, przeliczono 28 grup, skorygowano dwa metraże i zachowano kopię
+      208 wykluczonych zdarzeń cenowych. Po odbiorze top 700 nie miało
+      rozbieżności między wynikiem z rankingu i przeliczeniem. W całej bazie
+      nie pozostała dopłata wynosząca co najmniej 75% zapisanej ceny mieszkania.
+      Sprzeczne kwoty i niepewne dopłaty są oznaczone do sprawdzenia.
+      Przeszło 414 testów API i 177 WWW, 21 testów API pominięto w pełnym
+      uruchomieniu, osobno przeszła integracja cen grup w PostgreSQL oraz 131
+      ostatnich testów celowanych. Produkcyjny build Docker i widoki 1440,
+      1024 oraz 390 px przeszły. Prywatne raporty i lista 162 publikacji
+      są w katalogach audytów.
+- [ ] Pozostałe rozbieżności źródeł. Potwierdzić niespójną kondygnację, sumy
+      sprzedawców różniące się od składników i ceny opcji rozdzielone pomiędzy
+      kilkoma częściami opisu. Wartości bez wiarygodnego źródła pozostają
+      niewypełnione lub oznaczone do sprawdzenia.
 
 - [x] Wydajność widoków (6 grudnia). W Dockerze włączono gzip i cache wersjonowanych
       skryptów i stylów. Karty korzystają z lokalnych miniatur WebP, mapa ofert

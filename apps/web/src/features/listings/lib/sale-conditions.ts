@@ -5,6 +5,7 @@ const cash = String.raw`(?:za\s+)?got[oó]wk[aąęe]`;
 const transaction = String.raw`(?:zakup|sprzeda[żz]|p[łl]atno[śs][ćc])`;
 const cashOnly = [
   String.raw`${transaction}\s+(?:mo[żz]liw[ay]\s+)?(?:${only}\s+)?${cash}`,
+  String.raw`${transaction}\s+${only}\s+got[oó]wkow(?:y|a|e)`,
   String.raw`${only}\s+(?:${transaction}\s+)?${cash}`,
   String.raw`(?:przyjmuj[eę]|akceptuj[eę])\s+(?:${only}\s+${cash}|${cash}\s+${only})`,
   String.raw`${cash}\s+${only}`,

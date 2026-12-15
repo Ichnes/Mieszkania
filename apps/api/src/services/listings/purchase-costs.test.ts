@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractAdditionalPurchaseCosts as parse } from "./purchase-costs";
+import {
+  apartmentPriceFromBundle,
+  extractAdditionalPurchaseCosts as parse,
+} from "./purchase-costs";
 
 const cases: Array<[string, ReturnType<typeof parse>]> = [
   [
@@ -148,7 +151,7 @@ const cases: Array<[string, ReturnType<typeof parse>]> = [
   ],
   [
     "Dodatkowo możliwość zakupu dwóch, odrębnych miejsc postojowych w cenie 50 000 za miejsce.",
-    { garage: 100000, parkingCount: 2, parkingUnitPrice: 50000 },
+    { optionalExtras: ["Opcjonalne miejsce postojowe kosztuje 50\u00a0000 zł za sztukę."] },
   ],
   ["Dwa miejsca postojowe w cenie 70 000 zł łącznie.", { garage: 70000 }],
   [
@@ -194,7 +197,10 @@ const cases: Array<[string, ReturnType<typeof parse>]> = [
   ],
   [
     "Do mieszkania przynależy komórka lokatorska (4,7 m²) znajdująca się zaraz przy mieszkaniu – płatna dodatkowo 20 000 zł Możliwość dokupienia wygodnego miejsca postojowego w garażu podziemnym (usytuowanego bardzo blisko wejścia do klatki) w cenie 45 000 zł .",
-    { storage: 20000, garage: 45000 },
+    {
+      storage: 20000,
+      optionalExtras: ["Cena opcjonalnego dodatku (parking lub garaż) to 45\u00a0000 zł."],
+    },
   ],
   ["miejsce postojowe w hali garażowej — dodatkowo płatne 50 000 zł", { garage: 50000 }],
   [
@@ -231,7 +237,7 @@ for (const [description, expected] of cases) {
 }
 
 const surcharge =
-  "Do mieszkania można dokupić: miejsce postojowe w garażu podziemnym + komórka lokatorska - 80.000 zł";
+  "Dopłata obowiązkowa: miejsce postojowe w garażu podziemnym + komórka lokatorska - 80.000 zł";
 const apartmentPrice = "CENA MIESZKANIA: 1 240 000 zł Cena za m²: 18023 zł";
 for (const total of [
   "Mieszkanie + garaż + komórka: 1 320 000 zł",
@@ -291,5 +297,78 @@ test("reports the per-space price for optional parking sold in any quantity", ()
     "Możliwość nabycia trzech zewnętrznych miejsc postojowych – dodatkowo płatnych w cenie 15 000 za jedno (zakup opcjonalny, w dowolnej ilości).",
   );
   assert.equal(costs.garage, undefined);
-  assert.match(costs.warnings?.[0] ?? "", /15\s000 zł za sztukę/);
+  assert.match(costs.optionalExtras?.[0] ?? "", /15\s000 zł za sztukę/);
+});
+
+test("keeps the property price separate from amenity surcharges", () => {
+  assert.deepEqual(parse("Cena nieruchomości wraz z garażem i miejscem postojowym: 1 300 000 zł"), {
+    garageIncluded: true,
+  });
+  assert.deepEqual(
+    parse("Komórka lokatorska. Cena: Mieszkanie: 1 300 000 zł Miejsce postojowe: 40 000 zł"),
+    { garage: 40000 },
+  );
+  assert.deepEqual(parse("Cena: 1 399 999 zł – mieszkanie + 50 000 zł – miejsce garażowe."), {
+    garage: 50000,
+  });
+});
+
+test("a purchase option applies to each listed attachment, not the apartment", () => {
+  const costs = parse(
+    "Cena mieszkania: 1 250 000 zł. Można dokupić: • miejsce postojowe — 60 000 zł, • komórka lokatorska — 20 000 zł.",
+  );
+  assert.equal(costs.garage, undefined);
+  assert.equal(costs.storage, undefined);
+  assert.equal(costs.optionalExtras?.length, 2);
+  assert.match(costs.optionalExtras?.[0] ?? "", /60\s000 zł/);
+  assert.match(costs.optionalExtras?.[1] ?? "", /20\s000 zł/);
+});
+
+test("keeps required parking when the next sentence offers an optional second space", () => {
+  assert.deepEqual(
+    parse(
+      "Przynależy miejsce postojowe w garażu dodatkowo płatne 80 000 zł. Opcjonalnie można kupić drugie miejsce.",
+    ),
+    { garage: 80000 },
+  );
+});
+
+test("excludes a quote for the purchase with one parking space from the surcharge", () => {
+  assert.deepEqual(
+    parse(
+      "Mieszkanie: 1 070 000 zł • Miejsce postojowe: 55 000 zł • Łączna cena zakupu z jednym miejscem postojowym: 1 125 000 zł.",
+    ),
+    { garage: 55000 },
+  );
+});
+
+test("reconciles an explicit apartment amount, included amount and full package", () => {
+  const description =
+    "Cena apartamentu (89,95 m²): 1 790 005 zł. • Garaż: 75 000 zł (zakup obligatoryjny). • Komórka lokatorska: 45 000 zł. • Łączna cena za pełny pakiet: 1 910 005 zł.";
+  assert.equal(apartmentPriceFromBundle(1910005, description), 1790005);
+  assert.deepEqual(parse(description, 1790005), { garage: 75000, storage: 45000 });
+  assert.equal(apartmentPriceFromBundle(1910004, description), 1910004);
+});
+
+test("uses a confirmation warning for an extra close to the entire apartment price", () => {
+  const costs = parse("Garaż dodatkowo płatny 990 000 zł.", 1010000);
+  assert.equal(costs.garage, undefined);
+  assert.match(costs.warnings?.[0] ?? "", /zbliżona do ceny mieszkania/);
+});
+
+test("warns about a stated package below the sum of its components at the same apartment price", () => {
+  const description =
+    "Cena mieszkania: 1 760 000 zł. Dwa miejsca postojowe: 90 000 zł. Piwnica: 40 000 zł. Łączna cena: 1 875 000 zł.";
+  assert.match(parse(description, 1760000).warnings?.[0] ?? "", /przekraczają łączną cenę/);
+  assert.equal(parse(description, 1700000).warnings, undefined);
+});
+
+test("supports short prices and warns about malformed required surcharges", () => {
+  assert.deepEqual(parse("Miejsce parkingowe dodatkowo płatne 70k PLN."), { garage: 70000 });
+  const malformed = parse("Miejsce postojowe płatne dodatkowo 50 0000 PLN.");
+  assert.equal(malformed.garage, undefined);
+  assert.match(malformed.warnings?.[0] ?? "", /niejednoznaczny/);
+  const unknown = parse("Miejsce postojowe obowiązkowe przy zakupie (cena do ustalenia).");
+  assert.equal(unknown.garage, undefined);
+  assert.match(unknown.warnings?.[0] ?? "", /obowiązkowy/);
 });

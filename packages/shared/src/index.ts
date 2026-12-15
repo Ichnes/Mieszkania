@@ -413,6 +413,7 @@ export type ListingSummary = {
   maintenanceFeeLabel?: string;
   maintenanceFeeSource?: { listingId: string; portal: string; archived: boolean };
   additionalPurchaseCosts?: {
+    optionalExtras?: string[];
     warnings?: string[];
     parkingCount?: number;
     parkingUnitPrice?: number;

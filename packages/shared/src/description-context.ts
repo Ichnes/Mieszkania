@@ -17,10 +17,16 @@ export function getDescriptionMentionStatus(
   const prefix = normalize(text.slice(Math.max(0, index - 150), index));
   const before = (
     prefix
-      .split(/[.!?;\n|•]|\s[-–—]\s|\b(?:ale|jednak|natomiast|lecz|za to)\b|,\s*(?=(?:z|jest|sa)\b)/)
+      .split(
+        /[.!?;\n|•]|\s[-–—]\s|\b(?:ale|jednak|natomiast|lecz|za to)\b|,\s*(?=(?:a|z|jest|sa)\b)/,
+      )
       .at(-1) ?? ""
-  ).replace(/\b(?:bez|brak)\s+(?:prowizji|posrednikow|problemow|dodatkowych\s+oplat)\b/g, "");
+  )
+    .replace(/\b(?:bez|brak)\s+(?:prowizji|posrednikow|problemow|dodatkowych\s+oplat)\b/g, "")
+    .replace(/\bnie\s+ma\s+(?:zadnych\s+)?(?:problemow|trudnosci)\b/g, "")
+    .replace(/\b(?:bez|brak)\s+(?:jakichkolwiek\s+)?obciazen\b[^,;]{0,65},\s*/g, "");
   const after = normalize(text.slice(index + length, index + length + 90));
+  if (/\b(?:bez|brak)\s+(?:odglosow|szumu|halasu)\s*$/.test(before)) return "possible";
   if (
     /\b(?:zakup\s+obligatoryjn\w*|obowiazkow\w*\s+zakup|nie\s+ma\s+mozliwosci\s+zakupu[^.]{0,90}\s+bez)\s*$/.test(
       prefix,
@@ -31,7 +37,9 @@ export function getDescriptionMentionStatus(
     /\b(?:bez|brak|nie\s+(?:ma|posiada|obejmuje|przysluguje|przynalezy|jest|sa|zostal\w*|wykonano)|nieposiada)\b[^.!?;]{0,65}$/.test(
       before,
     ) ||
-    /^\s*[:—–-]?\s*(?:brak\b|nie\s*(?=[.!?,;]|$)|nie\s+(?:ma|wystepuje|przynalezy)\b)/.test(after)
+    /^\s*[:—–-]?\s*(?:brak\b|nie\s*(?=[.!?,;]|$)|nie\s+(?:ma|wystepuje|przynalezy)\b(?!\s+(?:zadnych\s+)?(?:problemow|trudnosci)\b))/.test(
+      after,
+    )
   )
     return "absent";
   const optionContext = before.split(/[,()]/).at(-1) ?? "";

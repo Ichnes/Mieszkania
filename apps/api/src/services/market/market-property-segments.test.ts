@@ -8,7 +8,7 @@ import {
 
 test("monthly fees accept explicit amounts but not ranges, missing, annual or per-area fees", () => {
   assert.equal(readMonthlyFee("1 200,50 zł", ""), 1200.5);
-  assert.equal(readMonthlyFee("0 zł", ""), 0);
+  assert.equal(readMonthlyFee("0 zł", ""), null);
   assert.equal(readMonthlyFee("0", ""), null);
   assert.equal(readMonthlyFee("0", "Czynsz 790 zł."), 790);
   assert.equal(readMonthlyFee("bezczynszowe", ""), 0);
@@ -44,7 +44,7 @@ test("property groups preserve missing data and exact monthly fee boundaries", (
   assert.equal(classifyProperty(row).fee, "Brak danych o czynszu");
   assert.equal(classifyProperty(row).finish, "Brak danych o stanie");
   for (const [fee, label] of [
-    [0, "0 zł"],
+    ["bezczynszowe", "0 zł"],
     [499.99, "Poniżej 500 zł"],
     [500, "500–<1000 zł"],
     [999.99, "500–<1000 zł"],
@@ -54,7 +54,12 @@ test("property groups preserve missing data and exact monthly fee boundaries", (
     assert.equal(
       classifyProperty({
         ...row,
-        payload_raw: { portalFeatures: { fees: `${fee} zł`, finishQuality: "to_completion" } },
+        payload_raw: {
+          portalFeatures: {
+            fees: typeof fee === "number" ? `${fee} zł` : fee,
+            finishQuality: "to_completion",
+          },
+        },
       }).fee,
       label,
     );

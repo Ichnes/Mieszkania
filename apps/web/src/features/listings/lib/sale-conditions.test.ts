@@ -14,6 +14,7 @@ test("sale conditions preserve the words in the description and mark them red", 
     ["tylko gotowka", "Tylko gotówka"],
     ["przyjmuje gotowke tylko", "Tylko gotówka"],
     ["akceptuję wyłącznie gotówkę", "Tylko gotówka"],
+    ["zakup tylko gotówkowy", "Tylko gotówka"],
   ]) {
     assert.deepEqual(
       saleConditions(phrase).map((m) => m.badge),

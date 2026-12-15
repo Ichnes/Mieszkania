@@ -2,6 +2,7 @@ import { createDefaultSearchContract, type SearchContract } from "@mieszkania/sh
 import { descriptionText } from "../description-text";
 import type { ParsedListing, SourceListingReference } from "../types";
 import { gratkaMorizonWarsawDistrictIds } from "../location-groups";
+import { parsePortalSalePrice, readStatedSalePrice } from "../portal-sale-price";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -64,6 +65,7 @@ export function parseMorizonListing(
   html: string,
   visibleText = stripHtml(html),
 ): ParsedListing {
+  const externalId = externalIdFromMorizonUrl(url);
   const jsonLd = extractJsonLd(html);
   const offer = findOffer(jsonLd);
   const information = extractInformationRows(html);
@@ -73,6 +75,23 @@ export function parseMorizonListing(
     stringValue(offer?.name) ||
     meta(html, "og:title") ||
     "Oferta Morizon";
+  const canonical = html.match(
+    /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\bhref=["']([^"']+)["']/i,
+  )?.[1];
+  if (
+    /^[^:]+:\s*mieszkania\s+na\s+(?:sprzedaż|wynajem)(?!\p{L})/iu.test(title) ||
+    (canonical && /^\/mieszkania(?:\/|$)/.test(new URL(decodeHtml(canonical), url).pathname))
+  ) {
+    throw new Error(`MORIZON_SEARCH_PAGE: ${url}`);
+  }
+  const sourceUrl = stringValue(offer?.url) ?? canonical;
+  if (
+    sourceUrl &&
+    /\/oferta\//.test(sourceUrl) &&
+    externalIdFromMorizonUrl(new URL(decodeHtml(sourceUrl), url).toString()) !== externalId
+  ) {
+    throw new Error(`MORIZON_ID_MISMATCH: expected ${externalId} (${url})`);
+  }
   const description =
     descriptionText(stringValue(offer?.description) || extractDescriptionHtml(html)) ?? "";
   const text = `${title}\n${description}\n${visibleText}`;
@@ -96,7 +115,9 @@ export function parseMorizonListing(
   const phone =
     normalizePhone(extractVisiblePhone(html)) ?? normalizePhone(stringValue(seller?.telephone));
   const priceAmount =
-    numberValue(stringValue(offer?.price)) ?? numberValue(text.match(/([\d\s.]+)\s*zł/i)?.[1]);
+    parsePortalSalePrice(stringValue(offer?.price)) ??
+    parsePortalSalePrice(meta(html, "product:price:amount")) ??
+    readStatedSalePrice(description);
   const coordinates = extractCoordinates(html);
   // The dedicated location row belongs to the current advert. Prefer it over
   // marketing copy, navigation and similar offers, which can contain unrelated
@@ -124,8 +145,11 @@ export function parseMorizonListing(
     );
 
   return {
-    externalId: externalIdFromMorizonUrl(url),
-    canonicalUrl: stringValue(offer?.url) || url,
+    externalId,
+    canonicalUrl:
+      sourceUrl && /\/oferta\//.test(sourceUrl)
+        ? new URL(decodeHtml(sourceUrl), url).toString()
+        : url,
     title,
     description: description || undefined,
     city,

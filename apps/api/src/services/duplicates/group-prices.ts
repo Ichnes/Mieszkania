@@ -2,19 +2,20 @@ import type { Pool, PoolClient } from "pg";
 type Db = Pick<Pool | PoolClient, "query">;
 
 // price_amount is the shared asking price; source_price_amount preserves each portal's quote.
-export async function syncDuplicateGroupPrice(db: Db, groupId: string) {
+export async function syncDuplicateGroupPrice(db: Db, groupId: string, recordPriceChange = true) {
   const members = (
     await db.query<{
       id: string;
       price_amount: string | null;
       source_price_amount: string | null;
+      area_sqm: string | null;
       is_primary: boolean;
       status: string;
       exclusion_reason: string | null;
       source_label: string;
       canonical_url: string;
     }>(
-      `select l.id,l.price_amount::text,l.source_price_amount::text,m.is_primary,l.status,l.exclusion_reason,
+      `select l.id,l.price_amount::text,l.source_price_amount::text,l.area_sqm::text,m.is_primary,l.status,l.exclusion_reason,
       s.name source_label,l.canonical_url from listing_duplicate_group_members m
       join listings l on l.id=m.listing_id join sources s on s.id=l.source_id
       where m.group_id=$1 order by l.id for update of l`,
@@ -22,9 +23,20 @@ export async function syncDuplicateGroupPrice(db: Db, groupId: string) {
     )
   ).rows;
   if (!members.length) return;
-  const eligible = members.filter(
-    (m) => Number(m.source_price_amount) > 0 && m.exclusion_reason !== "manual_rejected",
+  const priced = members.filter(
+    (m) => Number(m.source_price_amount) > 1 && m.exclusion_reason !== "manual_rejected",
   );
+  // Some older imports captured a price per square metre in the total price field.
+  const eligible = priced.filter((member) => {
+    const price = Number(member.source_price_amount);
+    return !priced.some((other) => {
+      const peerPrice = Number(other.source_price_amount);
+      const peerArea = Number(other.area_sqm);
+      if (peerPrice <= price * 10 || peerArea < 12) return false;
+      const peerUnitPrice = peerPrice / peerArea;
+      return price >= peerUnitPrice * 0.75 && price <= peerUnitPrice * 1.5;
+    });
+  });
   const active = eligible.filter((m) => m.status === "active");
   const cheapest = (active.length ? active : eligible).sort(
     (a, b) =>
@@ -34,7 +46,7 @@ export async function syncDuplicateGroupPrice(db: Db, groupId: string) {
   const primary = members.find((m) => m.is_primary) ?? members[0];
   const previous = Number(primary.price_amount),
     next = Number(cheapest.source_price_amount);
-  if (previous > 0 && previous !== next) {
+  if (recordPriceChange && previous > 0 && previous !== next) {
     await db.query(
       `insert into price_events(listing_id,event_type,previous_price_amount,new_price_amount,source_label,source_url)
       select listing_id,$2,$3,$4,$5,$6 from listing_duplicate_group_members where group_id=$1`,

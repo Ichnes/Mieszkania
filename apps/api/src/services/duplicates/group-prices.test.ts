@@ -39,6 +39,15 @@ test(
       assert.ok((await events())[0].changed_at instanceof Date);
       await syncDuplicateGroupPrice(db, "g");
       assert.equal((await events()).length, 2);
+      await db.query("update listings set source_price_amount=18000 where id='b'");
+      await syncDuplicateGroupPrice(db, "g", false);
+      assert.equal((await prices())[0].price, 1000000);
+      assert.equal((await events()).length, 2);
+      await db.query("update listings set source_price_amount=0.15 where id='b'");
+      await syncDuplicateGroupPrice(db, "g", false);
+      assert.equal((await prices())[0].price, 1000000);
+      await db.query("update listings set source_price_amount=900000 where id='b'");
+      await syncDuplicateGroupPrice(db, "g", false);
       await db.query("update listings set source_price_amount=1100000 where id='a'");
       await syncDuplicateGroupPrice(db, "g");
       assert.equal((await events()).length, 2);

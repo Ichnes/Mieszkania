@@ -59,6 +59,11 @@ const fields: Field[] = [
       l.totalAcquisitionPrice === undefined ? missing : formatPln(l.totalAcquisitionPrice),
   },
   {
+    id: "optional-extras",
+    label: "Dodatki opcjonalne",
+    value: (l) => l.additionalPurchaseCosts?.optionalExtras?.join(" ") || missing,
+  },
+  {
     id: "cost-warnings",
     label: "Dopłaty do sprawdzenia",
     value: (l) => l.additionalPurchaseCosts?.warnings?.join(" ") || "Brak wykrytych niejasności",

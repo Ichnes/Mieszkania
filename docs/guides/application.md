@@ -117,9 +117,15 @@ Zgodnie z uzgodnioną interpretacją pełne kwoty dopłat od 1000 do 1 000 000 z
 z nadmiarowym „tys.” są odczytywane bez ponownego mnożenia: „55 000 tysięcy” to 55 000 zł,
 a „30 tysięcy” to 30 000 zł. Jeszcze większe niejednoznaczne dopłaty mają ostrzeżenie
 **Dopłaty do sprawdzenia** i nie wliczają się do sumy.
-W tej samej sekcji widać ceny opcjonalnego garażu i zestawy dodatków do wyboru.
+Osobny wiersz **Dodatki opcjonalne** pokazuje znane ceny garażu, miejsca lub komórki
+do wyboru bez doliczania ich do ceny zakupu. Czerwoną etykietę **Dopłaty do
+sprawdzenia** dostają m.in. wymagane dodatki bez podanej ceny oraz kwoty zapisane
+niejednoznacznie. W Porównaniu są osobne wiersze z tymi informacjami.
 Gdy ogłoszenie podaje cenę samego mieszkania, dopłaty i zgodną z nimi sumę,
 oferta pokazuje kwotę za mieszkanie oraz osobno **Łączną cenę zakupu**.
+Jeżeli portal pokazuje cenę pakietu, aplikacja rozdziela ją na cenę mieszkania
+i dopłaty, gdy wszystkie podane kwoty się zgadzają. Sprzeczna suma sprzedawcy
+albo kwota dodatku porównywalna z ceną mieszkania wymaga potwierdzenia.
 
 ## Punktacja wymarzonego mieszkania
 
@@ -538,6 +544,9 @@ nie jest uwzględniana w kalkulatorze.
 ## Czytanie i otwieranie ofert
 
 Na zdjęciu pojawiają się czerwone etykiety **Brak KW** i **Tylko gotówka**, gdy ogłoszenie zawiera odpowiednią informację. W szczegółach odpowiadające im słowa sprzedającego są wyróżnione na czerwono.
+Stan deweloperski i informacja o odświeżeniu mają neutralny kolor. Czerwone
+wyróżnienie nadal wskazuje np. konieczność remontu lub brak windy. Wzmianka
+o braku odgłosów windy dotyczy hałasu i nie oznacza braku windy.
 
 W nagłówku szczegółów kliknij **Ulubione**, aby zapisać ofertę lub usunąć ją z ulubionych. Wypełniona złota gwiazdka oznacza zapisaną ofertę. Przycisk **Więcej** otwiera menu, z którego możesz odświeżyć, porównać, zarchiwizować lub odrzucić ofertę albo dodać ją do kalkulacji kredytowej. Menu zamkniesz klawiszem `Esc` albo kliknięciem poza nim. Lista i galeria pamiętają ostatnio oglądane zdjęcie danej oferty, także po odświeżeniu karty przeglądarki.
 

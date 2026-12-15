@@ -2,6 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { extractNieruchomosciOnlineConstructionYear, parseListing } from "./index";
 
+test("does not turn a year plus a recommendation price into the apartment price", () => {
+  const url = "https://warszawa.nieruchomosci-online.pl/mieszkanie,na-sprzedaz/123.html";
+  const id = "nieruchomosci-online-123";
+  const rendered = "Rok budowy 1974 769 000 zł. Polecane nieruchomości.";
+  assert.equal(parseListing(url, "", id, rendered, rendered).priceAmount, undefined);
+  assert.equal(
+    parseListing(url, "", id, rendered, "Opis lokalu. Cena sprzedaży: 3 150 000 zł.").priceAmount,
+    3150000,
+  );
+  assert.throws(
+    () => parseListing(url, '<link rel="canonical" href="/mieszkanie,na-sprzedaz/456.html">', id),
+    /NIERUCHOMOSCI_ONLINE_ID_MISMATCH/,
+  );
+});
+
 test("Domiporta separates the apartment area from a balcony size in the headline", () => {
   const url = "https://www.domiporta.pl/nieruchomosci/123";
   const headline = "Mieszkanie z balkonem 10 m²";

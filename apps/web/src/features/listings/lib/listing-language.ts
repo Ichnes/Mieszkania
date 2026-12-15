@@ -37,6 +37,7 @@ function highlightDescription(value: string): DescriptionHighlightPart[] {
   const count = "(?:\\d+|jeden|jedno|jedna|dwa|dwie|trzy|cztery|pięć)";
   const contextualPositive = [
     `(?<![\\p{L}])(?:z\\s+dala|daleko)\\s+od\\s+(?:ruchliw${suffix}\\s+ulic${suffix}|ulic${suffix}\\s+ruchliw${suffix})`,
+    `w\\s+(?:pewnym\\s+)?oddaleniu\\s+od\\s+(?:główn${suffix},?\\s+)?ruchliw${suffix}\\s+ulic${suffix}`,
     `bezpośrednio\\s+od\\s+właściciel${suffix}`,
     `nie\\s+(?:wymaga|potrzebuje)\\s+(?:remont${suffix}|odśwież${suffix})(?:\\s+ani\\s+(?:remont${suffix}|odśwież${suffix}))?`,
     `(?:garaż${suffix}\\s+podziemn${suffix}|podziemn${suffix}\\s+garaż${suffix})`,
@@ -53,6 +54,11 @@ function highlightDescription(value: string): DescriptionHighlightPart[] {
     `(?:dębow${suffix}\\s+desk${suffix})`,
   ].join("|");
   const contextualNeutral = [
+    `(?:nieruchomoś${suffix}|mieszkan${suffix}|lokal${suffix}|apartament${suffix})?\\s*(?:(?:jest\\s+)?(?:oddan${suffix}|oferowan${suffix}|sprzedawan${suffix})\\s+)?(?:w\\s+)?stanie\\s+dewelopersk${suffix}`,
+    `stan\\s+dewelopersk${suffix}`,
+    `do\\s+zamieszkania\\s*/\\s*do\\s+odświeżenia\\s*/\\s*do\\s+remontu`,
+    `do\\s+odświeżenia`,
+    `głośn${suffix}\\s+(?:wyprzedaż${suffix}|promocj${suffix})`,
     `(?:grunt(?:y)?\\s+(?:(?:jest|są)\\s+)?nieuregulowan${suffix}|nieuregulowan${suffix}\\s+grunt${suffix})`,
     `cesj(?:a|i|ę)\\s+(?:praw(?:\\s+z\\s+umowy\\s+deweloperskiej)?|umowy\\s+deweloperskiej)`,
     `obecnie\\s+wynajmowan${suffix}`,
@@ -62,13 +68,11 @@ function highlightDescription(value: string): DescriptionHighlightPart[] {
     `(?:obowiązkow${suffix}|obligatoryjn${suffix})\\s+zakup[^.!?;]{0,80}?(?:miejsc${suffix}\\s+(?:postojow${suffix}|parkingow${suffix}|garażow${suffix}))`,
   ].join("|");
   const negative = [
-    `(?:nieruchomoś${suffix}|mieszkan${suffix}|lokal${suffix}|apartament${suffix})?\\s*(?:(?:jest\\s+)?(?:oddan${suffix}|oferowan${suffix}|sprzedawan${suffix})\\s+)?(?:w\\s+)?stanie\\s+dewelopersk${suffix}`,
-    `stan\\s+dewelopersk${suffix}`,
     `(?<![\\p{L}\\p{N}_])(?:nie\\s+ma|nie\\s+posiada|brak|bez)\\s+(?:wind${suffix}|garaż${suffix}|balkon${suffix}|taras${suffix}|ogr(?:ó|o)d(?:ek|ka|kiem|ku|ki|ków|kach)|parking${suffix}|komórk${suffix}|piwnic${suffix}|ogrzewani${suffix})`,
     `(?<![\\p{L}\\p{N}_])(?:nie\\s+ma|brak|bez)\\s+(?:własnego\\s+)?miejsc${suffix}\\s+(?:postojow${suffix}|parkingow${suffix})`,
     `(?:wymaga|do|przed)\\s+(?:(?:generaln${suffix}|kapitaln${suffix})\\s+)?remont${suffix}`,
     `stan\\s+do\\s+remont${suffix}`,
-    `(?:do\\s+odświeżenia|do\\s+wymiany|okn${suffix}\\s+do\\s+wymiany|instalacj${suffix}\\s+do\\s+wymiany|dach${suffix}\\s+do\\s+wymiany)`,
+    `(?:do\\s+wymiany|okn${suffix}\\s+do\\s+wymiany|instalacj${suffix}\\s+do\\s+wymiany|dach${suffix}\\s+do\\s+wymiany)`,
     `brak\\s+księg${suffix}\\s+wieczyst${suffix}`,
     `(?:wysok${suffix}|ostatni${suffix})\\s+piętr${suffix}\\s+(?:bez|i\\s+nie\\s+ma)\\s+wind${suffix}`,
     `(?:ruchliw${suffix}\\s+ulic${suffix}|głośn(?:y|a|e|o|ym|ych|ego|ej|ymi|ą)(?![\\p{L}])|(?:(?:nieruchomoś${suffix}|mieszkan${suffix}|lokal${suffix}|apartament${suffix}|pokój${suffix}|pokoj${suffix}|wnętrz${suffix}|pomieszczeni${suffix})\\s+(?:jest\\s+|są\\s+)?ciemn${suffix}|ciemn${suffix}\\s+(?:nieruchomoś${suffix}|mieszkan${suffix}|lokal${suffix}|apartament${suffix}|pokój${suffix}|pokoj${suffix}|wnętrz${suffix}|pomieszczeni${suffix}))|zadłużon${suffix}|zawilgocon${suffix}|wilgoć|(?<![\\p{L}])grzyb(?:a|em|ie|y|ów|ami|ach)?(?![\\p{L}])|suterena|niski\\s+parter)`,

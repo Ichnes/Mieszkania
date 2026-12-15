@@ -144,6 +144,41 @@ test("marks Morizon archived notification as removed", () => {
   assert.equal(parsed.status, "removed");
 });
 
+test("rejects search pages and other offers before parsing their fields", () => {
+  assert.throws(
+    () =>
+      parseMorizonListing(
+        offerUrl,
+        "<h1>Warszawa: mieszkania na sprzedaż</h1><p>Pokoje 76, 860 000 zł</p>",
+      ),
+    /MORIZON_SEARCH_PAGE/,
+  );
+  assert.throws(
+    () =>
+      parseMorizonListing(
+        offerUrl,
+        '<link rel="canonical" href="/mieszkania/warszawa/"><h1>Nieruchomości</h1>',
+      ),
+    /MORIZON_SEARCH_PAGE/,
+  );
+  assert.throws(
+    () =>
+      parseMorizonListing(
+        offerUrl,
+        '<link rel="canonical" href="/oferta/inna-mzn12345"><h1>Inna oferta</h1>',
+      ),
+    /MORIZON_ID_MISMATCH/,
+  );
+});
+
+test("does not use a sub-złoty placeholder as a sale price", () => {
+  const parsed = parseMorizonListing(
+    offerUrl,
+    '<h1>Mieszkanie na sprzedaż</h1><script type="application/ld+json">{"@type":"Offer","price":"0,12"}</script>',
+  );
+  assert.equal(parsed.priceAmount, undefined);
+});
+
 test("uses the dedicated Morizon location row instead of an unrelated h2 heading", () => {
   const html = `
     <script type="application/ld+json">${JSON.stringify({

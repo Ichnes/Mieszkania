@@ -984,6 +984,16 @@ export function ListingDetailPanel(input: {
                       </button>
                     </td>
                   </tr>
+                  {Boolean(input.listing.additionalPurchaseCosts?.optionalExtras?.length) && (
+                    <tr>
+                      <th>Dodatki opcjonalne</th>
+                      <td colSpan={3}>
+                        {input.listing.additionalPurchaseCosts?.optionalExtras?.map((extra) => (
+                          <p key={extra}>{extra}</p>
+                        ))}
+                      </td>
+                    </tr>
+                  )}
                   {Boolean(input.listing.additionalPurchaseCosts?.warnings?.length) && (
                     <tr>
                       <th>Dopłaty do sprawdzenia</th>

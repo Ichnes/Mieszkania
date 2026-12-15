@@ -1,4 +1,4 @@
-import { readMonthlyFee } from "./maintenance-fee";
+import { isZeroPortalFee, readMonthlyFee } from "./maintenance-fee";
 import type { Pool } from "pg";
 import { marketSnapshotPayloadSql } from "../market/market-snapshot";
 import { getPriceChangePercent } from "./price-change";
@@ -18,7 +18,11 @@ import { join } from "node:path";
 import { storageRoot } from "../../config";
 import { createPersistentScoreCache, scoreSignature } from "./persistent-score-cache";
 import { createListingSnapshotCache, listingSnapshotPayloadSql } from "./listing-snapshot-cache";
-import { extractAdditionalPurchaseCosts } from "./purchase-costs";
+import {
+  apartmentPriceFromBundle,
+  extractAdditionalPurchaseCosts,
+  type PurchaseCosts,
+} from "./purchase-costs";
 import { invalidateMarketStatsCache } from "../market/stats-cache";
 import { effectiveDistrictSql } from "./listing-title-location";
 import { cleanPortalDescription, decodeListingText } from "./listing-text";
@@ -72,7 +76,7 @@ import {
 } from "../media/image-repository";
 import { getFamilySettings } from "../settings/family-settings";
 import { getAiAssessments } from "./ai-assessment-repository";
-import { inferBuildingDetails } from "./listing-description-facts";
+import { areaWithoutSeparateStorage, inferBuildingDetails } from "./listing-description-facts";
 import { extractParkingSpaceCount } from "./parking-count";
 import { getSavedPortalBuildingFacts, parsePortalFloor } from "./portal-building-facts";
 export { inferBuildingDetails } from "./listing-description-facts";
@@ -727,10 +731,6 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
       imageUrls,
       undefined,
     );
-    const rcn = (await getRcnStatistics(db, [rcnListing(detail, row)])).get(listingId);
-    detail.rcnReference = rcn?.reference;
-    commuteRouteCache.prepare([detail], settings.workplaces);
-    detail.scoringCommutes = commuteRouteCache.read(detail, settings.workplaces);
     const discrepancies = descriptionDiscrepancies(detail, row.description ?? "");
     if (
       detail.city === "Warszawa" &&
@@ -740,11 +740,16 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
     ) {
       const districtAtPin = await findWarsawDistrictAtPoint(detail.latitude, detail.longitude, db);
       if (districtAtPin && detail.district && districtAtPin !== detail.district) {
+        detail.coordinateAccuracy = "approximate";
         discrepancies.push(
           `Dzielnica w danych oferty: ${detail.district}. Pinezka na mapie: ${districtAtPin}. Potwierdź położenie mieszkania.`,
         );
       }
     }
+    const rcn = (await getRcnStatistics(db, [rcnListing(detail, row)])).get(listingId);
+    detail.rcnReference = rcn?.reference;
+    commuteRouteCache.prepare([detail], settings.workplaces);
+    detail.scoringCommutes = commuteRouteCache.read(detail, settings.workplaces);
     return {
       ...detail,
       earlierPublications,
@@ -768,6 +773,13 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
         description: row.description ?? "",
         addressText: row.address_text ?? undefined,
         snapshotPayload,
+        purchaseCosts: extractAdditionalPurchaseCosts(
+          row.description ?? "",
+          apartmentPriceFromBundle(
+            row.price_amount ? Number(row.price_amount) : undefined,
+            row.description ?? "",
+          ),
+        ),
       }),
       rcnTransactions: [],
       rcnComparison: rcn?.comparison,
@@ -1686,11 +1698,20 @@ function mapListingSummary(
   const usesRelistingChange = latestEvent?.relisting;
   const contactStatus = parseListingContactStatus(row.manual_contact_status);
   const decisionStage = parseListingDecisionStage(row.manual_decision_stage);
-  const advertisedPriceAmount = row.price_amount ? Number(row.price_amount) : null;
+  const description = row.description ?? "";
+  const advertisedPriceAmount =
+    apartmentPriceFromBundle(
+      row.price_amount ? Number(row.price_amount) : undefined,
+      description,
+    ) ?? null;
   const personalPrice = Number(row.manual_asking_price_override);
   const priceSource = personalPrice > 0 ? ("negotiated" as const) : ("advertised" as const);
   const priceAmount = priceSource === "negotiated" ? personalPrice : advertisedPriceAmount;
-  const areaSqm = row.area_sqm ? Number(row.area_sqm) : 0;
+  const areaSqm =
+    areaWithoutSeparateStorage(
+      row.area_sqm ? Number(row.area_sqm) : undefined,
+      row.description ?? undefined,
+    ) ?? 0;
   const pricePerSqm =
     priceAmount && areaSqm > 0
       ? priceAmount / areaSqm
@@ -1705,10 +1726,15 @@ function mapListingSummary(
     street: resolvedStreet,
     addressText: resolvedAddressText,
   } = resolveListingLocation(row);
+  const detectedCosts = extractAdditionalPurchaseCosts(
+    description,
+    advertisedPriceAmount ?? undefined,
+  );
   const extractedFeatures = extractFeatures({
-    description: row.description ?? "",
+    description,
     addressText: resolvedAddressText,
     snapshotPayload: row.snapshot_payload_raw ?? undefined,
+    purchaseCosts: detectedCosts,
   });
   const commercialInfo = inferCommercialInfo(
     [row.title, row.description].filter(Boolean).join(" "),
@@ -1750,7 +1776,6 @@ function mapListingSummary(
     amenityBadges.push("Garaż");
   if (row.manual_has_lift_override === false && !amenityBadges.includes("Brak windy"))
     amenityBadges.push("Brak windy");
-  const detectedCosts = extractAdditionalPurchaseCosts(row.description ?? "");
   const hasGarageOverride = row.manual_garage_cost_override != null;
   const hasStorageOverride = row.manual_storage_cost_override != null;
   const garageCost = hasGarageOverride
@@ -1765,6 +1790,7 @@ function mapListingSummary(
     Object.keys(detectedCosts).length || hasGarageOverride || hasStorageOverride
       ? {
           garage: garageCost,
+          optionalExtras: detectedCosts.optionalExtras,
           warnings: detectedCosts.warnings,
           parkingCount: hasGarageOverride ? undefined : detectedCosts.parkingCount,
           parkingUnitPrice: hasGarageOverride ? undefined : detectedCosts.parkingUnitPrice,
@@ -1925,7 +1951,7 @@ export function inferFinishQuality(description?: string | null): "ready" | "to_f
   )
     return "to_finish";
   if (
-    /((?:opcj\w*|mozliwosc)\s+wykonczenia\s+pod\s+klucz|do remontu|do wykonczenia|stan deweloperski|niemal gotow\w* do odbioru|gotow\w* do odbioru)/.test(
+    /((?:opcj\w*|mozliwosc)\s+wykonczenia\s+pod\s+klucz|do (?:generalnego |kapitalnego )?remontu|do wykonczenia|stan deweloperski|niemal gotow\w* do odbioru|gotow\w* do odbioru)/.test(
       normalized,
     )
   ) {
@@ -2622,6 +2648,7 @@ export function extractFeatures(input: {
   description: string;
   addressText?: string;
   snapshotPayload?: Record<string, unknown>;
+  purchaseCosts?: PurchaseCosts;
 }): ListingFeature[] {
   const features: ListingFeature[] = [];
   const descriptionNormalized = normalizePolish(input.description);
@@ -2640,7 +2667,7 @@ export function extractFeatures(input: {
   const payloadFeatures = extractFeaturesFromPayload(input.snapshotPayload);
   const structuredWithoutLift = payloadFeatures.some((feature) => feature.key === "no_lift");
   const structuredWithLift = payloadFeatures.some((feature) => feature.key === "lift");
-  const parsedCosts = extractAdditionalPurchaseCosts(input.description);
+  const parsedCosts = input.purchaseCosts ?? extractAdditionalPurchaseCosts(input.description);
   const parkingCost =
     parsedCosts.garage === undefined
       ? null
@@ -3241,6 +3268,7 @@ export function extractFeaturesFromPayload(payload?: Record<string, unknown>): L
 }
 
 function isMaintenanceFeeLabel(value: string) {
+  if (isZeroPortalFee(value)) return false;
   const normalized = normalizePolish(value).trim();
   // Historical snapshots may contain an adjacent field due to malformed HTML extraction.
   return (

@@ -320,7 +320,7 @@ test("highlights a direct offer from the owner", () => {
   );
 });
 
-test("highlights developer standard descriptions as negative", () => {
+test("highlights developer standard as neutral information about the finish", () => {
   const variants = [
     "Nieruchomość w stanie deweloperskim.",
     "Nieruchomość jest oddana w stanie deweloperskim.",
@@ -329,8 +329,38 @@ test("highlights developer standard descriptions as negative", () => {
   for (const variant of variants) {
     const highlighted = getDescriptionHighlightParts(variant).filter((part) => part.tone);
     assert.equal(highlighted.length, 1);
-    assert.equal(highlighted[0]?.tone, "negative");
+    assert.equal(highlighted[0]?.tone, "neutral");
     assert.match(highlighted[0]?.text ?? "", /stanie deweloperskim/i);
+  }
+});
+
+test("keeps descriptive mentions and negations about something else out of red", () => {
+  for (const text of [
+    "Przy budynku znajduje się bezpłatny parking - nie ma żadnych problemów ze znalezieniem miejsca postojowego.",
+    "Położenie oznacza brak sąsiadów nad mieszkaniem, a winda zapewnia wygodny dostęp.",
+    "Mieszkanie jest świetnie wyciszone (brak odgłosów windy, klatki czy sąsiadów).",
+    "Brak jakichkolwiek obciążeń w księdze wieczystej, garaże i komórka na odrębnych księgach.",
+    "Budynek położony w pewnym oddaleniu od głównych, ruchliwych ulic.",
+    "Nie organizujemy głośnej wyprzedaży.",
+    "Stan techniczny: do zamieszkania / do odświeżenia / do remontu w zależności od potrzeb.",
+  ]) {
+    const parts = getDescriptionHighlightParts(text);
+    assert.equal(parts.map((part) => part.text).join(""), text);
+    assert.equal(
+      parts.some((part) => part.tone === "negative"),
+      false,
+      text,
+    );
+  }
+  for (const text of [
+    "Klatka bez windy.",
+    "Mieszkanie do generalnego remontu.",
+    "Mieszkanie przy ruchliwej ulicy.",
+  ]) {
+    assert.ok(
+      getDescriptionHighlightParts(text).some((part) => part.tone === "negative"),
+      text,
+    );
   }
 });
 

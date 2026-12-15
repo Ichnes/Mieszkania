@@ -34,6 +34,7 @@ import { OtodomStorage } from "../otodom/otodom-storage";
 import type { ParsedListing, SourceListingReference } from "../types";
 import { extractPortalCoordinates } from "../portal-coordinates";
 import { parsePortalFloor } from "../../services/listings/portal-building-facts";
+import { parsePortalSalePrice, readStatedSalePrice } from "../portal-sale-price";
 
 const sourceKey = "nieruchomosci_online";
 const detailRequestIntervalMs = 5_000;
@@ -237,6 +238,7 @@ export class NieruchomosciOnlineCollector {
       const unavailable = isUnavailableNieruchomosciOnlineListing(rendered.text);
       if (unavailable) {
         parsed.status = "removed";
+        parsed.priceAmount = undefined;
       } else if (!parsed.priceAmount) {
         throw new Error(`MISSING_PRICE: ${parsed.externalId} (${url})`);
       }
@@ -529,21 +531,27 @@ export function parseListing(
       ? (offerValue as Record<string, unknown>)
       : {};
   const title = text(product.name) ?? meta(html, "og:title") ?? "Oferta Nieruchomosci-online";
+  const canonical = html.match(
+    /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\bhref=["']([^"']+)["']/i,
+  )?.[1];
+  if (canonical && isNieruchomosciOnlineHost(new URL(url).hostname)) {
+    const observed = new URL(canonical, url);
+    if (/\/\d+\.html$/.test(observed.pathname) && externalIdFromUrl(observed.href) !== externalId) {
+      throw new Error(`NIERUCHOMOSCI_ONLINE_ID_MISMATCH: expected ${externalId} (${url})`);
+    }
+  }
   const description = cleanPortalDescription(
     descriptionOverride?.trim() ||
       extractDescription(visibleText) ||
       strip(text(product.description) ?? meta(html, "og:description") ?? ""),
   );
   const address = extractNieruchomosciAddress(html);
-  // Domiporta exposes the offer amount in a dedicated HTML field rather than
-  // JSON-LD. Add it to the parser's text fallbacks in a normalized form.
-  visibleText = `${extractPortalPrice(url, html) ?? ""} ${visibleText}`;
   const portalPrice = extractPortalPrice(url, html);
-  const priceNearLabel = (value: string) =>
-    portalPrice ?? value.match(/\b([0-9]{1,3}(?:[\s\u00a0][0-9]{3})+)\s*(?:z\u0142|PLN)\b/i)?.[1];
-  const price = number(
-    text(offer.price) ?? priceNearLabel(visibleText) ?? description.match(/([0-9\s]+)\s*zł/i)?.[1],
-  );
+  const price =
+    parsePortalSalePrice(text(offer.price)) ??
+    parsePortalSalePrice(portalPrice) ??
+    parsePortalSalePrice(meta(html, "product:price:amount")) ??
+    readStatedSalePrice(description);
   const isDomiporta = new URL(url).hostname.toLowerCase().includes("domiporta.pl");
   const offered = nodes.find(
     (node) => (node.itemOffered as Record<string, unknown>)?.["@type"] === "Apartment",

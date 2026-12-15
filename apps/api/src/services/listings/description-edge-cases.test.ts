@@ -33,7 +33,7 @@ test("keeps parking totals, optional prices and itemized costs separate", () => 
   );
   assert.equal(optional.garage, undefined);
   assert.equal(optional.garageIncluded, undefined);
-  assert.match(optional.warnings?.[0] ?? "", /30\s*000 zł/);
+  assert.match(optional.optionalExtras?.[0] ?? "", /30\s*000 zł/);
   assert.equal(costs("Komórka lokatorska. Czynsz: 1000 zł").storage, undefined);
 });
 
@@ -64,6 +64,18 @@ test("monthly fees do not consume unrelated, annual, rental or per-area costs", 
     )?.value,
     "950 PLN",
   );
+});
+
+test("placeholder portal zero does not mask a monthly fee or create a free listing", () => {
+  for (const fees of ["0", "0 zł", "0,00 PLN", "0 zł/mies."]) {
+    const snapshotPayload = { portalFeatures: { fees } };
+    const readFee = (description: string) =>
+      extractFeatures({ description, snapshotPayload })
+        .filter((f) => f.key === "fees")
+        .map((f) => f.value);
+    assert.deepEqual(readFee("Czynsz administracyjny wynosi 1 200 zł."), ["1200 PLN"]);
+    assert.deepEqual(readFee("Czynsz do potwierdzenia."), []);
+  }
 });
 
 test("negations stop at contrasting clauses, but continue through an ani list", () => {
