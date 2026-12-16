@@ -1,5 +1,15 @@
 # Bieżące zadania
 
+- [x] 16 grudnia 2026. Audyt zdjęć w domyślnej puli strony `/oferty`.
+      Przesiano 3167 aktywnych ofert. 3154 miały co najmniej jedno zdjęcie
+      w lokalnej kopii. Obejrzano po dwa kadry w 30 parach i zebrano
+      29 propozycji połączeń bez wcześniejszego rozstrzygnięcia.
+      Prywatny raport i zdjęcia są w `.local/runs/2026-12-16-duplikaty-zdjecia/`.
+- [ ] Rozstrzygnąć propozycje po otrzymaniu od użytkownika numerów grup.
+- [x] Zmieniona oferta w połączonej grupie automatycznie kieruje grupę
+      do ponownej weryfikacji. Zatwierdzenie czyści oznaczenie zmiany.
+      Zaliczone 18 testów z PostgreSQL i kontrola typów API.
+
 - [x] 16 grudnia 2026. Audyt bez zmian w bazie. Sprawdzono 31 079 par
       w 5915 grupach, 144 decyzje bez notatki oraz 1883 ponowne wystawienia.
       Prywatne CSV w `.local/runs/2026-12-16-duplikaty/`. Do kontroli wybrano

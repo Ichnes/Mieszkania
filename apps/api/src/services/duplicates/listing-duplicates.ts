@@ -812,6 +812,7 @@ export async function getDuplicateGroupOverviews(
       with review_groups as materialized (
         select gm.group_id, count(*)::int as members,
           array_remove(array[
+            case when dg.listing_changed_at is not null then 'Zmieniono dane oferty od ostatniej weryfikacji' end,
             case when count(distinct ${describedUnitSql}) > 1 then 'Różne numery lokali w opisach' end,
             case when count(distinct l.floor) > 1 then 'Różne piętra' end,
             case when count(distinct l.rooms) > 1 then 'Różna liczba pokoi' end,
@@ -821,8 +822,8 @@ export async function getDuplicateGroupOverviews(
         join listing_duplicate_group_members gm on gm.group_id = dg.id
         join listings l on l.id = gm.listing_id
         join sources s on s.id = l.source_id
-        where not dg.manually_confirmed
-        group by gm.group_id
+        where not dg.manually_confirmed or dg.listing_changed_at is not null
+        group by gm.group_id, dg.listing_changed_at
         having count(*) > 1 and bool_or(gm.is_primary)
           and ($3 = '' or bool_or(s.name = $3))
           and ($4 = '' or bool_or(strpos(
@@ -1006,7 +1007,8 @@ export async function confirmDuplicateGroup(primaryListingId: string) {
     const groupId = result.rows[0]?.group_id;
     if (!groupId) throw new Error("Nie znaleziono aktywnej grupy duplikatów.");
     await db.query(
-      `update listing_duplicate_groups set manually_confirmed = true where id = $1::uuid`,
+      `update listing_duplicate_groups
+        set manually_confirmed = true, listing_changed_at = null where id = $1::uuid`,
       [groupId],
     );
     return { groupId, confirmed: true };

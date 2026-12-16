@@ -55,6 +55,7 @@ import { registerDuplicatesRoutes } from "../../http/routes/duplicates";
 import pg from "pg";
 import { pool } from "../../db";
 import { getDuplicateCandidates } from "./listing-duplicates";
+import { DUPLICATE_GROUP_REVIEW_SCHEMA } from "./group-review-schema";
 
 test(
   "archived duplicate candidates can be merged without hiding the live listing or changing archive status",
@@ -84,6 +85,8 @@ test(
         await db.query(
           `create table ${table} (like public.${table} including defaults including indexes)`,
         );
+      await db.query(DUPLICATE_GROUP_REVIEW_SCHEMA);
+      await db.query(DUPLICATE_GROUP_REVIEW_SCHEMA);
       t.mock.method(pool, "query", db.query.bind(db));
       t.mock.method(pool, "connect", db.connect.bind(db));
       const source = (
@@ -194,6 +197,34 @@ test(
         assert.equal(overview.json().items[0].primaryListingId, ids[0]);
         assert.equal(overview.json().items[0].members.length, 3);
       }
+      const confirmGroup = async () => {
+        const confirmed = await app.inject({
+          method: "POST",
+          url: "/api/duplicates/confirm",
+          payload: { primaryListingId: ids[0] },
+        });
+        assert.equal(confirmed.statusCode, 200, confirmed.body);
+      };
+      const groupQueue = async () => {
+        const overview = await app.inject({
+          method: "GET",
+          url: "/api/duplicates/groups?summary=true&onlyConflicts=true",
+        });
+        assert.equal(overview.statusCode, 200, overview.body);
+        return overview.json();
+      };
+      await confirmGroup();
+      await db.query("update listings set last_seen_at=now(), price_amount=900001, floor=floor");
+      assert.equal((await groupQueue()).total, 0);
+      await db.query("update listings set floor=4 where id=$1", [ids[2]]);
+      const reopened = await groupQueue();
+      assert.equal(reopened.total, 1);
+      assert.ok(
+        reopened.items[0].conflicts.includes("Zmieniono dane oferty od ostatniej weryfikacji"),
+      );
+      assert.equal(reopened.items[0].members.length, 3);
+      await confirmGroup();
+      assert.equal((await groupQueue()).total, 0);
       assert.equal(
         (await getDuplicateCandidates(20, ids[0], { minConfidence: 0 })).items.some((pair) =>
           [pair.left.id, pair.right.id].includes(ids[1]),

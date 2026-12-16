@@ -841,6 +841,9 @@ zawęzić zakres do **60–79%** lub wyświetlić wszystkie pasujące pary. Komu
 **Rozbieżne adresy w ogłoszeniach** wskazuje różnicę wartą sprawdzenia.
 
 **Do weryfikacji** zawiera scalone duplikaty oczekujące na kontrolę.
+Grupa wraca do kolejki z komunikatem **Zmieniono dane oferty od ostatniej weryfikacji**,
+gdy w jednej z ofert zmieni się tytuł, opis, adres lub parametr lokalu.
+Sama zmiana ceny, statusu lub czasu ostatniego odczytu nie otwiera ponownie grupy.
 Zatwierdzenie usuwa grupę z kolejki. Karty pokazują porównanie statusu, adresu, metrażu,
 piętra, pokoi i cen źródłowych. Przy propozycji widać przewidywaną ofertę główną,
 liczbę dołączanych ogłoszeń i rozmiar grupy po połączeniu. Otwieranie i zamykanie oferty

@@ -2,6 +2,7 @@ import { withDb } from "./index";
 import { DECISION_NOTES_SCHEMA } from "../services/listings/decision-notes";
 import { AI_ASSESSMENT_SCHEMA } from "../services/listings/ai-assessment-repository";
 import { syncAllDuplicateGroupPrices } from "../services/duplicates/group-prices";
+import { DUPLICATE_GROUP_REVIEW_SCHEMA } from "../services/duplicates/group-review-schema";
 import { skipFailedMaxonLegacyImports } from "../services/collecting/listing-import-queue";
 
 export async function ensureRuntimeSchema() {
@@ -369,6 +370,8 @@ export async function ensureRuntimeSchema() {
       create index if not exists idx_listing_duplicate_group_members_group
       on listing_duplicate_group_members(group_id, created_at asc);
     `);
+
+    await db.query(DUPLICATE_GROUP_REVIEW_SCHEMA);
 
     await db.query(`
       create table if not exists listing_duplicate_reviews (
