@@ -5,6 +5,7 @@ import {
   sanitizeStreetCandidate,
 } from "../../services/geography/address-normalization";
 import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
+import { readPriceQuotes } from "../../services/listings/purchase-costs";
 import { descriptionText } from "../description-text";
 import { extractHighlightedParameters } from "../morizon/morizon-parser";
 import {
@@ -21,7 +22,14 @@ export class GratkaParser implements ListingParser {
     const jsonLd = extractJsonLdDocuments(document.html);
     const productNode = findProductNode(jsonLd);
     const webPageNode = findWebPageNode(jsonLd);
-    const offerNode = getRecordAtPath(productNode, ["offers"]);
+    const inlineOffer = getRecordAtPath(productNode, ["offers"]);
+    const offerId = readString(inlineOffer, "@id");
+    const referencedOffer = offerId
+      ? expandJsonLdCandidates(jsonLd)
+          .map(getRecord)
+          .find((record) => record !== inlineOffer && readString(record, "@id") === offerId)
+      : undefined;
+    const offerNode = referencedOffer ? { ...inlineOffer, ...referencedOffer } : inlineOffer;
     const addressNode = getRecordAtPath(productNode, ["address"]);
     const geoNode = getRecordAtPath(productNode, ["geo"]);
     const breadcrumbs = findBreadcrumbNames(jsonLd);
@@ -93,6 +101,7 @@ export class GratkaParser implements ListingParser {
       readNumber(offerNode, "price"),
       readAdditionalPropertyNumber(additionalProperties, "Cena"),
       extractPriceFromMeta(document.html),
+      description ? readPriceQuotes(description).apartment : undefined,
       extractPriceFromText(primaryHtml),
       extractPriceFromText(description),
       extractPriceFromText(extractMetaDescription(document.html)),

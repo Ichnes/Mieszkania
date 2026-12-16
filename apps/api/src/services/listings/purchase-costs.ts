@@ -22,7 +22,7 @@ function normalize(text: string) {
     .toLowerCase();
 }
 
-function readPriceQuotes(description: string) {
+export function readPriceQuotes(description: string) {
   const text = normalize(description);
   const amount = "(\\d{1,3}(?:[ .\\u00a0]\\d{3})+|\\d{4,8})(?:,(\\d{2}))?\\s*(?:zl|pln)\\b";
   const totals = (label: string) =>
@@ -32,7 +32,7 @@ function readPriceQuotes(description: string) {
       ),
     );
   const apartment = totals(
-    "\\b(?:cena (?:samego )?(?:mieszkania|apartamentu|lokalu)(?:\\s*\\(\\d{1,3}(?:[.,]\\d{1,2})?\\s*m[2²]\\)|\\s+z pelnym wyposazeniem)?|cena\\s*:\\s*mieszkanie)",
+    "\\b(?:cena (?:samego )?(?:mieszkania|apartamentu|lokalu)(?:\\s*\\(\\d{1,3}(?:[.,]\\d{1,2})?\\s*m[2²]\\)|\\s+z pelnym wyposazeniem)?|cena\\s*:\\s*mieszkanie|(?:mieszkanie|apartament|lokal)\\s*:)",
   );
   const bundle = totals(
     "\\b(?:(?:laczna|calkowita) cena|cena (?:laczna|calkowita))(?:\\s+(?:zakupu|za (?:pelny )?pakiet))?(?:\\s+z\\s+(?:jednym\\s+)?miejscem postojowym)?",

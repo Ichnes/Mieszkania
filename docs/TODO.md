@@ -5,7 +5,17 @@
       w lokalnej kopii. Obejrzano po dwa kadry w 30 parach i zebrano
       29 propozycji połączeń bez wcześniejszego rozstrzygnięcia.
       Prywatny raport i zdjęcia są w `.local/runs/2026-12-16-duplikaty-zdjecia/`.
-- [ ] Rozstrzygnąć propozycje po otrzymaniu od użytkownika numerów grup.
+- [x] Po autoryzacji połączono 28 propozycji z audytu (57 ogłoszeń).
+      W bazie zweryfikowano wspólną ofertę główną dla każdej propozycji.
+      Raport decyzji i stan przed łączeniem są w prywatnym katalogu
+      `.local/runs/2026-12-16-gratka-i-laczenia/`.
+- [ ] Sprawdzić starszą grupę przy Armii Krajowej przed dołączeniem nowej oferty.
+      Kontrola metrażu zatrzymała scalenie grupy obejmującej 63–85 m².
+- [x] Naprawiono odczyt cen Gratki. Parser rozwiązuje odsyłacz do oferty
+      JSON-LD i rozpoznaje jawną cenę mieszkania przed dopasowaniem ogólnych
+      kwot w tekście. Przywrócono 2 000 000 zł w ofercie, migawce i zdarzeniu
+      początkowym błędnie wycenionym na 50 000 zł. Surowe dane zachowano.
+      Zaliczone 123 testy parsera i kosztów zakupu.
 - [x] Zmieniona oferta w połączonej grupie automatycznie kieruje grupę
       do ponownej weryfikacji. Zatwierdzenie czyści oznaczenie zmiany.
       Zaliczone 18 testów z PostgreSQL i kontrola typów API.

@@ -2,6 +2,36 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GratkaParser } from "./gratka-parser";
 
+test("resolves the price of the linked offer before considering text prices", async () => {
+  const parsed = await new GratkaParser().parse({
+    url: "https://gratka.pl/nieruchomosci/mieszkanie/ob/123",
+    statusCode: 200,
+    html: `<script type="application/ld+json">${JSON.stringify({
+      "@graph": [
+        { "@type": "Product", name: "Mieszkanie", offers: { "@id": "#apartment" } },
+        { "@type": "Offer", "@id": "#parking", price: 50_000 },
+        { "@type": "Offer", "@id": "#apartment", price: 2_000_000, priceCurrency: "PLN" },
+      ],
+    })}</script>
+      <meta property="product:price:amount" content="50000">
+      <div>Opcjonalne miejsce postojowe za 50 000 zł.</div>`,
+  });
+  assert.equal(parsed.priceAmount, 2_000_000);
+});
+
+test("prefers an explicitly labelled apartment price over optional parking in the text", async () => {
+  const parsed = await new GratkaParser().parse({
+    url: "https://gratka.pl/nieruchomosci/mieszkanie/ob/123",
+    statusCode: 200,
+    html: `<script type="application/ld+json">${JSON.stringify({
+      "@type": "Product",
+      name: "Mieszkanie",
+      description: "Apartament: 2 000 000 zł. Możliwość zakupu miejsca za 50 000 zł.",
+    })}</script>`,
+  });
+  assert.equal(parsed.priceAmount, 2_000_000);
+});
+
 test("uses the precise Gratka area from the main listing parameters", async () => {
   const parsed = await new GratkaParser().parse({
     url: "https://gratka.pl/nieruchomosci/mieszkanie/ob/48672139",
