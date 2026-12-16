@@ -1,5 +1,15 @@
 # Bieżące zadania
 
+- [x] 16 grudnia 2026. Audyt bez zmian w bazie. Sprawdzono 31 079 par
+      w 5915 grupach, 144 decyzje bez notatki oraz 1883 ponowne wystawienia.
+      Prywatne CSV w `.local/runs/2026-12-16-duplikaty/`. Do kontroli wybrano
+      435 par w 217 grupach z różnym piętrem, liczbą pokoi lub różnicą
+      powierzchni ponad 2% i mniej niż 30% wspólnych słów względem mniejszego
+      zbioru słów od czterech liter. Testy usług zaliczone 16, pominięty 1.
+- [ ] Zweryfikować wskazane grupy po zdjęciach, 52 rozbieżne pary ponownych
+      wystawień i jedną osobną parę aktywnych ofert o identycznym opisie
+      oraz parametrach. Sprawdzić historię zmian danych przed rozłączeniem.
+
 - [x] Audyt 700 ostatnio dodanych ofert (10–15 grudnia). Dla 700 rekordów
       sprawdzono zapis w bazie, archiwalny HTML, wynik importu i szczegóły API.
       Udokumentowano co najmniej 79 publikacji z błędem lub brakującym
