@@ -20,6 +20,23 @@ test("does not confuse an arbitrary four-digit number with the construction year
 const listingUrl = "https://adresowo.pl/o/oferta-testowa-a1b2c3";
 const searchText = "Średnia 21 583 zł/m² 67 ofert";
 
+test("reads the current Adresowo rooms and floor without taking the next listing's floor", () => {
+  const html = `
+    <h1>Mieszkanie na sprzedaż</h1>
+    <button data-share-title="Ogłoszenie - 3 pokoje - 74 m² - Parter"></button>
+    <span>Parter w 4-piętrowym bloku</span>
+    <div id="similar-offers"><span>6 piętro w 10-piętrowym bloku</span></div>`;
+  const parsed = parseListing(listingUrl, html, "6 piętro", "adresowo-a1b2c3");
+  assert.equal(parsed.rooms, 3);
+  assert.equal(parsed.areaSqm, 74);
+  assert.equal(parsed.floor, 0);
+  assert.equal(parsed.totalFloors, 4);
+  assert.equal(
+    parseListing(listingUrl, "<h1>Mieszkanie</h1>", "6 piętro", "adresowo-a1b2c3").floor,
+    undefined,
+  );
+});
+
 test("Adresowo takes the total price from the offer rather than the average search price", () => {
   assert.equal(parseListing(listingUrl, "", searchText, "adresowo-a1b2c3").priceAmount, undefined);
   const html = '<script type="application/ld+json">{"@type":"Offer","price":1790000}</script>';

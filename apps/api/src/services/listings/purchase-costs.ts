@@ -56,6 +56,17 @@ export function apartmentPriceFromBundle(price: number | undefined, description:
   const costs = parsePurchaseCosts(description, true, base);
   return Math.abs(base + sumPurchaseCosts(costs) - price) < 0.01 ? base : price;
 }
+
+export function reconcileImportedSalePrice(price: number | undefined, description: string) {
+  const { apartment } = readPriceQuotes(description);
+  if (price != null && apartment != null && price < apartment / 2) {
+    const extras = parsePurchaseCosts(description, true, apartment);
+    if ([extras.garage, extras.storage, extras.garageAndStorage, extras.garden].includes(price)) {
+      return apartment;
+    }
+  }
+  return apartmentPriceFromBundle(price, description);
+}
 function amenities(text: string) {
   return {
     garage: /garaz\w*|miejsc\w*\s+(?:postojow\w*|parkingow\w*|w\s+garaz\w*|z\s+komork\w*)/.test(

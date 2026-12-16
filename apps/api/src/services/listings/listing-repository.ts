@@ -27,6 +27,7 @@ import { invalidateMarketStatsCache } from "../market/stats-cache";
 import { effectiveDistrictSql } from "./listing-title-location";
 import { cleanPortalDescription, decodeListingText } from "./listing-text";
 import { descriptionDiscrepancies } from "./description-discrepancies";
+import { isNearWarsaw, parseCoordinatePair } from "../../collectors/portal-coordinates";
 import { buildListingSearch } from "./listing-search";
 import { archiveStatusSql, mergedArchiveMemberSql } from "./archive-filter";
 import type {
@@ -104,6 +105,7 @@ const representativeRelistingJoin = `
 `;
 
 type ListingRow = {
+  source_price_amount?: string | null;
   peerFee?: PeerFee;
   id: string;
   canonical_url: string;
@@ -620,6 +622,7 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
           l.longitude::text,
           l.source_contact_phone,
           l.price_amount::text,
+          l.source_price_amount::text,
           l.price_per_sqm::text,
           l.market_type,
           l.area_sqm::text,
@@ -731,7 +734,11 @@ export async function getListingDetail(listingId: string): Promise<ListingDetail
       imageUrls,
       undefined,
     );
-    const discrepancies = descriptionDiscrepancies(detail, row.description ?? "");
+    const discrepancies = descriptionDiscrepancies(
+      detail,
+      row.description ?? "",
+      row.source_price_amount == null ? undefined : Number(row.source_price_amount),
+    );
     if (
       detail.city === "Warszawa" &&
       detail.coordinateAccuracy === "exact" &&
@@ -1479,7 +1486,10 @@ async function hydrateListingCoordinatesInPlace(
   }
 
   const payloadCoordinates = extractCoordinatesFromPayload(row.snapshot_payload_raw ?? undefined);
-  if (payloadCoordinates) {
+  if (
+    payloadCoordinates &&
+    (row.city.toLowerCase() !== "warszawa" || isNearWarsaw(payloadCoordinates))
+  ) {
     const pointDistrict =
       row.city.toLowerCase() === "warszawa"
         ? await findWarsawDistrictAtPoint(
@@ -1554,20 +1564,15 @@ function extractCoordinatesFromPayload(snapshotPayload?: Record<string, unknown>
   const nextData = getRecordAtPath(snapshotPayload, ["nextData"]);
   const productNode = findProductNode(getRecordAtPath(snapshotPayload, ["jsonLd"]));
   const geoNode = getRecordAtPath(productNode, ["geo"]);
-  const latitude = firstNumber(
-    readNumber(geoNode, "latitude"),
-    readNumber(nextData, "props", "pageProps", "ad", "location", "coordinates", "latitude"),
+  const embeddedPoint = getRecordAtPath(
+    nextData,
+    ["props", "pageProps", "ad", "location", "coordinates"],
   );
-  const longitude = firstNumber(
-    readNumber(geoNode, "longitude"),
-    readNumber(nextData, "props", "pageProps", "ad", "location", "coordinates", "longitude"),
+  return (
+    parseCoordinatePair(geoNode?.latitude, geoNode?.longitude) ??
+    parseCoordinatePair(embeddedPoint?.latitude, embeddedPoint?.longitude) ??
+    null
   );
-
-  if (typeof latitude !== "number" || typeof longitude !== "number") {
-    return null;
-  }
-
-  return { latitude, longitude };
 }
 
 function extractSourceContactPhoneFromPayload(snapshotPayload?: Record<string, unknown>) {

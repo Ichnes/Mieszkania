@@ -2,6 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { extractNieruchomosciOnlineConstructionYear, parseListing } from "./index";
 
+test("reads the separate floor digits and the referenced apartment offer", () => {
+  const html = `<script type="application/ld+json">${JSON.stringify({
+    "@graph": [
+      { "@type": "Product", name: "Mieszkanie", offers: { "@id": "#main" } },
+      { "@type": "Offer", "@id": "#parking", price: 50000 },
+      { "@type": "Offer", "@id": "#main", price: 950000 },
+    ],
+  })}</script>
+  <span class="fheader body-sm">Piętro:</span><br>
+  <span class="fsize-a">5</span><span class="fsize-b">/</span><span class="fsize-a">8</span>`;
+  const parsed = parseListing(
+    "https://warszawa.nieruchomosci-online.pl/mieszkanie,na-sprzedaz/123.html",
+    html,
+    "nieruchomosci-online-123",
+  );
+  assert.equal(parsed.priceAmount, 950000);
+  assert.equal(parsed.floor, 5);
+  assert.equal(parsed.totalFloors, 8);
+});
+
 test("does not turn a year plus a recommendation price into the apartment price", () => {
   const url = "https://warszawa.nieruchomosci-online.pl/mieszkanie,na-sprzedaz/123.html";
   const id = "nieruchomosci-online-123";

@@ -1,8 +1,10 @@
 import { normalizeWarsawListingCity } from "../../services/geography/address-normalization";
 import { descriptionText } from "../description-text";
+import { resolveDocumentOffer } from "../json-ld-offer";
+import { parsePortalSalePrice, readStatedSalePrice } from "../portal-sale-price";
 import type { FetchedListingDocument, ListingParser, ParsedListing } from "../types";
 import { parseCoordinatePair } from "../portal-coordinates";
-import { parsePortalFloor } from "../../services/listings/portal-building-facts";
+import { parsePortalFloorAndTotal } from "../../services/listings/portal-building-facts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -32,7 +34,8 @@ export class OlxParser implements ListingParser {
       extractMetaTag(document.html, "property", "og:description"),
       extractMetaDescription(document.html),
     );
-    const combinedText = `${title}\n${description ?? ""}\n${pageText}`;
+    const listingText = `${title}\n${description ?? ""}`;
+    const combinedText = `${listingText}\n${pageText}`;
     const district =
       readString(ad, "location", "districtName") ??
       inferDistrictFromText(`${title}\n${description ?? ""}`);
@@ -47,25 +50,23 @@ export class OlxParser implements ListingParser {
         district,
         combinedText,
       ) || "Warszawa";
-    const street = extractStreetFromText(combinedText);
+    const street = extractStreetFromText(listingText);
     const addressText = compactAddress(street, district, city);
     const priceAmount = firstNumber(
       readNumber(ad, "price", "regularPrice", "value"),
-      readNumber(getRecordAtPath(jsonLd, ["offers"]), "price"),
-      findNumberNearLabel(pageText, "Cena"),
-      readNumberFromString(extractMetaTag(document.html, "property", "product:price:amount")),
+      readNumber(resolveDocumentOffer(jsonLd), "price"),
+      parsePortalSalePrice(extractMetaTag(document.html, "property", "product:price:amount") ?? undefined),
+      readStatedSalePrice(description ?? ""),
     );
     const areaSqm = firstNumber(
       readNumberFromString(parameter("m")),
-      findNumberNearLabel(pageText, "Powierzchnia"),
-      findAreaFromText(combinedText),
+      findAreaFromText(listingText),
     );
     const rooms = firstNumber(
       readNumberFromString(parameter("rooms")?.match(/\d+/)?.[0]),
-      findRoomsFromText(combinedText),
-      findNumberNearLabel(pageText, "Liczba pokoi"),
+      findRoomsFromText(listingText),
     );
-    const floorInfo = parseFloorInfo(
+    const floorInfo = parsePortalFloorAndTotal(
       firstString(
         parameter("floor_select"),
         findStringNearLabel(pageText, "Poziom"),
@@ -416,10 +417,6 @@ function findStringNearLabel(text: string, label: string) {
   return text.match(pattern)?.[1]?.trim() ?? null;
 }
 
-function findNumberNearLabel(text: string, label: string) {
-  return readNumberFromString(findStringNearLabel(text, label));
-}
-
 function findAreaFromText(text: string) {
   const match = text.match(/(\d+(?:[,.]\d+)?)\s*m(?:2|²|\b)/i);
   return match ? readNumberFromString(match[1]) : null;
@@ -428,20 +425,6 @@ function findAreaFromText(text: string) {
 function findRoomsFromText(text: string) {
   const match = text.match(/(\d+)\s*(?:pokoje|pokoi|pokój)/i);
   return match ? Number(match[1]) : null;
-}
-
-function parseFloorInfo(value: string | null) {
-  if (!value) {
-    return { floor: null, totalFloors: null };
-  }
-
-  const match = value.match(/(\d+)\s*\/\s*(\d+)/);
-  if (match) {
-    return { floor: Number(match[1]), totalFloors: Number(match[2]) };
-  }
-
-  const floor = parsePortalFloor(value.match(/^(?:parter|suterena|-?\d+)\b/i)?.[0]);
-  return { floor, totalFloors: null };
 }
 
 function extractStreetFromText(text: string) {

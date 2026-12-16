@@ -1,8 +1,25 @@
 import type { ListingSummary } from "@mieszkania/shared";
 import { inferBuildingDetails, statedApartmentArea } from "./listing-description-facts";
+import { readPriceQuotes } from "./purchase-costs";
 
-export function descriptionDiscrepancies(listing: ListingSummary, description: string) {
+export function descriptionDiscrepancies(
+  listing: ListingSummary,
+  description: string,
+  sourcePrice?: number,
+) {
   const warnings: string[] = [];
+  const { apartment, bundle } = readPriceQuotes(description);
+  if (
+    sourcePrice != null &&
+    apartment != null &&
+    sourcePrice !== bundle &&
+    Math.abs(sourcePrice - apartment) >= Math.max(50_000, apartment * 0.1)
+  ) {
+    const format = (price: number) => new Intl.NumberFormat("pl-PL").format(price);
+    warnings.push(
+      `Cena w danych portalu: ${format(sourcePrice)} zł. Cena mieszkania w opisie: ${format(apartment)} zł.`,
+    );
+  }
   const area = statedApartmentArea(description);
   const listedArea = Number.parseFloat(listing.areaLabel ?? "");
   if (area !== undefined && Math.abs(area - listedArea) > 1)

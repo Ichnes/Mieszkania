@@ -5,6 +5,27 @@ import { GratkaParser } from "./gratka/gratka-parser";
 import { OlxParser } from "./olx/olx-parser";
 import { parseListing } from "./nieruchomosci-online";
 import { extractPortalCoordinates, parseCoordinatePair } from "./portal-coordinates";
+
+test("OLX uses linked data for this offer and ignores amounts in recommendations", async () => {
+  const url = "https://www.olx.pl/d/oferta/mieszkanie-IDabc.html";
+  const recommendations = "<p>Polecane: cena 50 000 zł, powierzchnia 12 m², 4 pokoje</p>";
+  const parser = new OlxParser();
+  const empty = await parser.parse({
+    url,
+    statusCode: 200,
+    html: "<h1>Mieszkanie</h1>" + recommendations,
+  });
+  assert.equal(empty.priceAmount, undefined);
+  assert.equal(empty.areaSqm, undefined);
+  assert.equal(empty.rooms, undefined);
+  const html = `<script type="application/ld+json">${JSON.stringify({
+    "@graph": [
+      { "@type": "Product", name: "Mieszkanie", offers: { "@id": "#main" } },
+      { "@type": "Offer", "@id": "#main", price: 725000 },
+    ],
+  })}</script>${recommendations}`;
+  assert.equal((await parser.parse({ url, statusCode: 200, html })).priceAmount, 725000);
+});
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}.html`, import.meta.url), "utf8");
 

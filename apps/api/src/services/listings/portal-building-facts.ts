@@ -8,6 +8,19 @@ export function parsePortalFloor(value: unknown): number | null {
   return Number.isInteger(floor) && floor >= -5 && floor <= 200 ? floor : null;
 }
 
+export function parsePortalFloorAndTotal(value: unknown) {
+  const text =
+    typeof value === "string"
+      ? value.trim().replace(/^piętro\s*:?\s*/iu, "").replace(/\s+(?:piętro|pięter)$/iu, "")
+      : "";
+  const pair = text.match(
+    /^(parter|suterena|basement|ground_floor|-?\d+|>\s*\d+)\s*(?:\/|\bz\b)\s*(\d+)$/i,
+  );
+  const floor = parsePortalFloor(pair?.[1] ?? (typeof value === "string" ? text : value));
+  const total = pair?.[2] ? parsePortalFloor(pair[2]) : null;
+  return { floor, totalFloors: total };
+}
+
 export function getSavedPortalBuildingFacts(snapshot: unknown) {
   function atPath(value: unknown, keys: string[]): unknown {
     for (const key of keys) {

@@ -6,6 +6,9 @@ import {
 } from "../../services/geography/address-normalization";
 import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
 import { readPriceQuotes } from "../../services/listings/purchase-costs";
+import { parsePortalFloorAndTotal } from "../../services/listings/portal-building-facts";
+import { resolveJsonLdOffer } from "../json-ld-offer";
+import { parseCoordinatePair } from "../portal-coordinates";
 import { descriptionText } from "../description-text";
 import { extractHighlightedParameters } from "../morizon/morizon-parser";
 import {
@@ -22,14 +25,7 @@ export class GratkaParser implements ListingParser {
     const jsonLd = extractJsonLdDocuments(document.html);
     const productNode = findProductNode(jsonLd);
     const webPageNode = findWebPageNode(jsonLd);
-    const inlineOffer = getRecordAtPath(productNode, ["offers"]);
-    const offerId = readString(inlineOffer, "@id");
-    const referencedOffer = offerId
-      ? expandJsonLdCandidates(jsonLd)
-          .map(getRecord)
-          .find((record) => record !== inlineOffer && readString(record, "@id") === offerId)
-      : undefined;
-    const offerNode = referencedOffer ? { ...inlineOffer, ...referencedOffer } : inlineOffer;
+    const offerNode = resolveJsonLdOffer(productNode?.offers, jsonLd);
     const addressNode = getRecordAtPath(productNode, ["address"]);
     const geoNode = getRecordAtPath(productNode, ["geo"]);
     const breadcrumbs = findBreadcrumbNames(jsonLd);
@@ -131,16 +127,16 @@ export class GratkaParser implements ListingParser {
     const floorInfo = firstString(
       readAdditionalPropertyValue(additionalProperties, "Piętro"),
       readAdditionalPropertyValue(additionalProperties, "Pietro"),
-      stripHtml(
-        primaryHtml.match(
-          /data-cy=["']detailsHighlightedParametersLabel["'][^>]*>\s*Piętro\s*<\/div>\s*<div[^>]+data-cy=["']detailsHighlightedParametersValue["'][^>]*>([\s\S]*?)<\/div>/i,
-        )?.[1] ?? null,
-      ),
       primaryHtml
         .match(
           /data-cy=["']informationTableLabel["'][^>]*>\s*Piętro\s*<\/span>\s*<\/div>\s*<div[^>]*>\s*<div[^>]*data-cy=["']itemValue["'][^>]*>\s*([^<]+)/i,
         )?.[1]
         ?.trim(),
+      stripHtml(
+        primaryHtml.match(
+          /data-cy=["']detailsHighlightedParametersLabel["'][^>]*>\s*Piętro\s*<\/div>\s*<div[^>]+data-cy=["']detailsHighlightedParametersValue["'][^>]*>([\s\S]*?)<\/div>/i,
+        )?.[1] ?? null,
+      ),
       // Captured Gratka gallery header, scoped away from recommended offers.
       stripHtml(
         primaryHtml.match(
@@ -150,10 +146,10 @@ export class GratkaParser implements ListingParser {
         ?.match(/\b(?:piętro\s+(?:\d+|parter)|parter)(?:\s*\/\s*\d+)?/i)?.[0]
         ?.replace(/^piętro\s+/i, ""),
     );
-    const { floor, totalFloors } = parseFloorInfo(floorInfo);
-    const htmlCoordinates = extractCoordinatesFromHtml(document.html);
-    const latitude = firstNumber(readNumber(geoNode, "latitude"), htmlCoordinates?.latitude);
-    const longitude = firstNumber(readNumber(geoNode, "longitude"), htmlCoordinates?.longitude);
+    const { floor, totalFloors } = parsePortalFloorAndTotal(floorInfo);
+    const coordinates =
+      parseCoordinatePair(geoNode?.latitude, geoNode?.longitude) ??
+      extractCoordinatesFromHtml(primaryHtml);
     const sourceContactPhone = extractSourceContactPhone(
       productNode,
       offerNode,
@@ -196,13 +192,12 @@ export class GratkaParser implements ListingParser {
       neighborhood: neighborhood ?? undefined,
       street: street ?? undefined,
       addressText: addressText ?? undefined,
-      latitude: latitude ?? undefined,
-      longitude: longitude ?? undefined,
+      ...coordinates,
       sourceContactPhone: sourceContactPhone ?? undefined,
       priceAmount: priceAmount ?? undefined,
       areaSqm: areaSqm ?? undefined,
       rooms: rooms ?? undefined,
-      floor: floor ?? undefined,
+      floor: floor ?? parsePortalFloorAndTotal(productNode?.floorLevel).floor ?? undefined,
       totalFloors: totalFloors ?? undefined,
       yearBuilt: redirectedAwayFromOffer
         ? undefined
@@ -656,30 +651,6 @@ function inferMarketType(value?: string | null): "primary" | "secondary" {
   return normalized.includes("pierw") ? "primary" : "secondary";
 }
 
-function parseFloorInfo(value?: string | null) {
-  if (!value) {
-    return { floor: undefined, totalFloors: undefined };
-  }
-  value = value.replace(/\s+z\s+(?=\d)/i, "/");
-
-  if (/^parter\b/i.test(value))
-    return { floor: 0, totalFloors: Number(value.match(/\/\s*(\d+)/)?.[1]) || undefined };
-
-  const match = value.match(/(\d+)\s*\/\s*(\d+)/);
-  if (match) {
-    return {
-      floor: Number(match[1]),
-      totalFloors: Number(match[2]),
-    };
-  }
-
-  const single = value.match(/(\d+)/);
-  return {
-    floor: single ? Number(single[1]) : undefined,
-    totalFloors: undefined,
-  };
-}
-
 function readAdditionalPropertyValue(properties: unknown[], name: string) {
   for (const item of properties) {
     const record = getRecord(item);
@@ -946,32 +917,21 @@ function extractPhoneFromHtml(html: string) {
 }
 
 function extractCoordinatesFromHtml(html: string) {
-  const patterns: Array<{ latitude: RegExp; longitude: RegExp }> = [
-    {
-      latitude: /["']latitude["']\s*:\s*["']?(-?\d{1,2}\.\d+)["']?/i,
-      longitude: /["']longitude["']\s*:\s*["']?(-?\d{1,3}\.\d+)["']?/i,
-    },
-    {
-      latitude: /data-lat(?:itude)?=["'](-?\d{1,2}\.\d+)["']/i,
-      longitude: /data-lon(?:gitude)?|data-lng=["'](-?\d{1,3}\.\d+)["']/i,
-    },
-  ];
-
-  for (const pattern of patterns) {
-    const latitudeMatch = html.match(pattern.latitude);
-    const longitudeMatch = html.match(pattern.longitude);
-    if (!latitudeMatch?.[1] || !longitudeMatch?.[1]) {
-      continue;
-    }
-
-    const latitude = Number(latitudeMatch[1]);
-    const longitude = Number(longitudeMatch[1]);
-    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-      return { latitude, longitude };
-    }
+  for (const match of html.matchAll(/<[^<>]+\bdata-lat(?:itude)?=["'][^<>]*>/gi)) {
+    const point = parseCoordinatePair(
+      match[0].match(/\bdata-lat(?:itude)?=["']([^"']+)["']/i)?.[1],
+      match[0].match(/\bdata-(?:lon(?:gitude)?|lng)=["']([^"']+)["']/i)?.[1],
+    );
+    if (point) return point;
   }
-
-  return null;
+  for (const match of html.matchAll(/\{[^{}]{0,160}["']latitude["'][^{}]{0,160}\}/gi)) {
+    const point = parseCoordinatePair(
+      match[0].match(/["']latitude["']\s*:\s*["']?(-?\d+(?:\.\d+)?)/i)?.[1],
+      match[0].match(/["']longitude["']\s*:\s*["']?(-?\d+(?:\.\d+)?)/i)?.[1],
+    );
+    if (point) return point;
+  }
+  return undefined;
 }
 
 function extractAddressFromHtml(html: string) {

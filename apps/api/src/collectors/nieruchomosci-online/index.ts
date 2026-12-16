@@ -33,8 +33,12 @@ import { getFamilySettings } from "../../services/settings/family-settings";
 import { OtodomStorage } from "../otodom/otodom-storage";
 import type { ParsedListing, SourceListingReference } from "../types";
 import { extractPortalCoordinates } from "../portal-coordinates";
-import { parsePortalFloor } from "../../services/listings/portal-building-facts";
+import {
+  parsePortalFloor,
+  parsePortalFloorAndTotal,
+} from "../../services/listings/portal-building-facts";
 import { parsePortalSalePrice, readStatedSalePrice } from "../portal-sale-price";
+import { resolveJsonLdOffer } from "../json-ld-offer";
 
 const sourceKey = "nieruchomosci_online";
 const detailRequestIntervalMs = 5_000;
@@ -522,14 +526,7 @@ export function parseListing(
     nodes.find((node) => node.offers && typeof node.offers === "object") ??
     nodes.find((node) => node.name || node.description) ??
     {};
-  const offerValue = product.offers;
-  const offer = Array.isArray(offerValue)
-    ? (offerValue.find(
-        (item): item is Record<string, unknown> => Boolean(item) && typeof item === "object",
-      ) ?? {})
-    : typeof offerValue === "object" && offerValue
-      ? (offerValue as Record<string, unknown>)
-      : {};
+  const offer = resolveJsonLdOffer(product.offers, nodes) ?? {};
   const title = text(product.name) ?? meta(html, "og:title") ?? "Oferta Nieruchomosci-online";
   const canonical = html.match(
     /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\bhref=["']([^"']+)["']/i,
@@ -590,6 +587,7 @@ export function parseListing(
     domiportaRooms ??
     number(
       text(product.numberOfRooms) ??
+        text(offered?.numberOfRooms) ??
         visibleText.match(/(?:Liczba pokoi\s*:?\s*|\b)([1-9])[- ]*pokoj/i)?.[1],
     );
   const image = text(product.image) ?? meta(html, "og:image");
@@ -637,7 +635,10 @@ export function parseListing(
     priceAmount: price,
     areaSqm: area,
     rooms,
-    floor: portalDetails.floor,
+    floor:
+      portalDetails.floor ??
+      parsePortalFloor(product.floorLevel ?? offered?.floorLevel) ??
+      undefined,
     totalFloors: portalDetails.totalFloors,
     yearBuilt,
     publishedAt: publishedAt ?? undefined,
@@ -818,18 +819,24 @@ function extractPortalListingDetails(url: string, html: string) {
   const hostname = new URL(url).hostname.toLowerCase();
   if (hostname.includes("domiporta.pl")) {
     const fee = parsePortalAmount(readDomiportaFeature(html, "Czynsz administracyjny"));
-    const floorValue = readDomiportaFeature(html, "Piętro");
+    const floor = parsePortalFloorAndTotal(readDomiportaFeature(html, "Piętro"));
     const totalFloors = parsePortalAmount(readDomiportaFeature(html, "Liczba pięter w budynku"));
     const yearBuilt = extractDomiportaConstructionYear(html);
     return {
       maintenanceFee: fee ? `${new Intl.NumberFormat("pl-PL").format(fee)} PLN` : undefined,
-      floor: parsePortalFloor(floorValue) ?? undefined,
-      totalFloors,
+      floor: floor.floor ?? undefined,
+      totalFloors: totalFloors ?? floor.totalFloors ?? undefined,
       yearBuilt,
     };
   }
 
   if (hostname.includes("nieruchomosci-online.pl")) {
+    // The numerator and denominator are separate spans. Keep the slash
+    // between them when reading the dedicated property row.
+    const floorMarkup = html.match(
+      /<span\b[^>]*class=["'][^"']*\bfheader\b[^"']*["'][^>]*>\s*Piętro:\s*<\/span>\s*<br\s*\/?>(\s*(?:<span\b[^>]*>[^<]*<\/span>\s*){1,3})/iu,
+    )?.[1];
+    const floor = parsePortalFloorAndTotal(floorMarkup ? strip(floorMarkup) : undefined);
     const fee = parsePortalAmount(
       html.match(
         /<strong>\s*Czynsz:\s*<\/strong>[\s\S]{0,120}?<span[^>]*>\s*([\d\s&nbsp;]+)\s*z(?:ł|l)/i,
@@ -838,6 +845,8 @@ function extractPortalListingDetails(url: string, html: string) {
     const yearBuilt = extractNieruchomosciOnlineConstructionYear(html);
     return {
       maintenanceFee: fee ? `${new Intl.NumberFormat("pl-PL").format(fee)} PLN` : undefined,
+      floor: floor.floor ?? undefined,
+      totalFloors: floor.totalFloors ?? undefined,
       yearBuilt,
     };
   }

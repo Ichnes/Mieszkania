@@ -1,5 +1,8 @@
 import { publicFetch as fetch } from "../../services/http/public-fetch";
 import { descriptionText } from "../description-text";
+import { parsePortalFloorAndTotal } from "../../services/listings/portal-building-facts";
+import { resolveDocumentOffer } from "../json-ld-offer";
+import { parsePortalSalePrice, readStatedSalePrice } from "../portal-sale-price";
 import { reportDiscoveryProgress } from "../discovery-progress";
 import { createDefaultSearchContract, type SearchContract } from "@mieszkania/shared";
 import { createHash } from "node:crypto";
@@ -402,15 +405,16 @@ export function parseListing(
       amount(labeledValue(visibleText, "Liczba pokoi")),
     price:
       amount(String(structured?.offers?.price ?? "")) ??
+      parsePortalSalePrice(meta(html, "product:price:amount")) ??
       jsonLdOfferPrice(html) ??
-      amount(labeledValue(visibleText, "Cena")) ??
-      amount(meta(html, "product:price:amount")),
+      parsePortalSalePrice(labeledValue(visibleText, "Cena")) ??
+      readStatedSalePrice(description ?? ""),
     fee:
       amount(htmlLabeledValue(html, "Czynsz administracyjny")) ??
       amount(labeledValue(visibleText, "Czynsz")),
     floor: apartment?.floorLevel ?? labeledValue(visibleText, "Piętro"),
   };
-  const floor = parseFloor(details.floor);
+  const floor = parsePortalFloorAndTotal(details.floor);
   const phone = html.match(/href=["']tel:([^"']+)["']/i)?.[1]?.replace(/[^0-9+]/g, "");
   const publishedAt = firstValidPublishedAt(
     structured?.datePosted,
@@ -441,13 +445,13 @@ export function parseListing(
     priceAmount: details.price,
     areaSqm: details.area,
     rooms: details.rooms,
-    floor: floor.floor,
+    floor: floor.floor ?? undefined,
     totalFloors:
       Number(
         apartment?.additionalProperty?.find(
           (property: { name: string }) => property.name === "numberOfFloors",
         )?.value,
-      ) || floor.totalFloors,
+      ) || (floor.totalFloors ?? undefined),
     yearBuilt: Number(apartment?.yearBuilt) || undefined,
     latitude: Number(apartment?.geo?.latitude) || undefined,
     longitude: Number(apartment?.geo?.longitude) || undefined,
@@ -495,13 +499,6 @@ function labeledValue(text: string, label: string) {
     ?.trim();
 }
 
-function parseFloor(value?: string) {
-  if (!value) return {};
-  if (/parter/i.test(value)) return { floor: 0 };
-  const values = value.match(/\d+/g)?.map(Number) ?? [];
-  return { floor: values[0], totalFloors: values[1] };
-}
-
 function extractImages(html: string) {
   const images = Array.from(
     html.matchAll(
@@ -512,26 +509,23 @@ function extractImages(html: string) {
 }
 
 function jsonLdOfferPrice(html: string) {
-  const rawPrice = html.match(
-    /"offers"\s*:\s*\{[\s\S]{0,500}?"price"\s*:\s*"?([0-9][0-9\s,.]*)"?/i,
-  )?.[1];
-  const parsedRawPrice = amount(rawPrice);
-  if (parsedRawPrice) return parsedRawPrice;
-
+  const prices = new Set<number>();
   for (const match of html.matchAll(
     /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
   )) {
     try {
-      const data = JSON.parse(match[1]) as Record<string, unknown>;
-      const offers = data.offers as Record<string, unknown> | undefined;
-      const price = offers?.price;
-      if (typeof price === "number") return price;
-      if (typeof price === "string") return amount(price);
+      // Older Maxon detail pages put unescaped newlines in the description string.
+      const json = match[1].replace(/"(?:\\[\s\S]|[^"\\])*"/g, (value) =>
+        value.replace(/[\u0000-\u001f]/g, (character) => JSON.stringify(character).slice(1, -1)),
+      );
+      const offer = resolveDocumentOffer(JSON.parse(json));
+      const price = parsePortalSalePrice(String(offer?.price ?? ""));
+      if (price != null) prices.add(price);
     } catch {
       // Ignore unrelated or malformed JSON-LD blocks.
     }
   }
-  return undefined;
+  return prices.size === 1 ? [...prices][0] : undefined;
 }
 
 function firstValidPublishedAt(...values: Array<string | undefined>) {

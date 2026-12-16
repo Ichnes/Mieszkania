@@ -19,6 +19,16 @@ export function parseCoordinatePair(latitude: unknown, longitude: unknown) {
   return { latitude: lat, longitude: lon };
 }
 
+export function isNearWarsaw(point: { latitude: number; longitude: number }) {
+  // Deliberately allow approximate pins near the city boundary.
+  return (
+    point.latitude >= 51.9 &&
+    point.latitude <= 52.6 &&
+    point.longitude >= 20.5 &&
+    point.longitude <= 21.5
+  );
+}
+
 export function extractPortalCoordinates(product: Record<string, unknown>, html: string) {
   const geo = product.geo as Record<string, unknown> | undefined;
   const structured = geo && parseCoordinatePair(geo.latitude, geo.longitude);

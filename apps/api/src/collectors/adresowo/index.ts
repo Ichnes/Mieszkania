@@ -4,6 +4,7 @@ import {
   statedApartmentArea,
 } from "../../services/listings/listing-description-facts";
 import { decodeListingText } from "../../services/listings/listing-text";
+import { parsePortalFloor } from "../../services/listings/portal-building-facts";
 import { descriptionText } from "../description-text";
 import { reportDiscoveryProgress } from "../discovery-progress";
 import { createDefaultSearchContract, type SearchContract } from "@mieszkania/shared";
@@ -503,14 +504,31 @@ export function parseListing(
   const address = string(record(place?.address)?.streetAddress) ?? "Warszawa";
   const geo = record(place?.geo);
   const portalSummary = decodeListingText(meta(html, "og:description") ?? "");
+  const detailsHtml = html.split(/<[^>]+\bid=["']similar-offers["']/i, 1)[0];
+  const shareSummary = decodeListingText(
+    detailsHtml.match(/\bdata-share-title="([^"]+)"|\bdata-share-title='([^']+)'/i)?.slice(1).find(Boolean) ?? "",
+  );
+  const floorSummary = [...detailsHtml.matchAll(/<span\b[^>]*>([^<]{1,90})<\/span>/giu)]
+    .map(([, value]) => decodeListingText(value).trim())
+    .map((value) =>
+      value.match(/^(parter|suterena|\d+\s+piętro)\s+w\s+(\d+)[-– ]piętrowym\s+(?:bloku|budynku|apartamentowcu)\b/iu),
+    )
+    .find(Boolean);
   const area =
     amount(
       title.match(/([\d,.]+)\s*m(?:²|2)/i)?.[1] ??
         portalSummary.match(/\bpowierzchni\s+([\d,.]+)\s*m(?:²|2)/i)?.[1],
-    ) ?? statedApartmentArea(description);
-  const rooms = amount(title.match(/(\d+)\s*-?pokoj/i)?.[1] ?? text.match(/(\d+)\s+pokoje/i)?.[1]);
+    ) ??
+    statedApartmentArea(description) ??
+    amount(shareSummary.match(/([\d,.]+)\s*m(?:²|2)/i)?.[1]);
+  const rooms = amount(
+    title.match(/(\d+)\s*-?pokoj/i)?.[1] ??
+      shareSummary.match(/\b(\d+)\s+(?:pokój|pokoje|pokoi)\b/i)?.[1] ??
+      description.match(/\b(\d+)\s+pokoje/i)?.[1],
+  );
   const floor =
-    inferBuildingDetails(description).floor ?? amount(text.match(/(\d+)\.?\s*piętro\b/iu)?.[1]);
+    parsePortalFloor(floorSummary?.[1].replace(/\s+piętro$/iu, "")) ??
+    inferBuildingDetails(description).floor;
   const yearBuilt = extractAdresowoConstructionYear(html, visibleText);
   const publishedAt = extractRelativePublishedAt(visibleText);
   const district = text.match(
@@ -538,6 +556,7 @@ export function parseListing(
     areaSqm: area,
     rooms,
     floor,
+    totalFloors: floorSummary ? Number(floorSummary[2]) : undefined,
     yearBuilt,
     publishedAt,
     marketType: /\brynek\s*[:–-]?\s*pierwotny\b|\bz rynku pierwotnego\b/i.test(

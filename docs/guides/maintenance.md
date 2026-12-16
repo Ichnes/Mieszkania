@@ -14,6 +14,13 @@ portale mogą zawierać błędne lub poprawione dane. Skrypt nie rozłącza grup
 przepisuje historii. W widoku Duplikaty rozbieżne grupy pojawiają się pierwsze;
 porównaj fakty i źródła przed ręcznym potwierdzeniem lub rozłączeniem.
 
+Dla aktywnych ofert sprzedaży raport liczy przesiew osobno dla każdego portalu.
+Wskazuje brak ceny, możliwą cenę dodatku zapisaną jako cena lokalu, rozbieżności
+cen i metrażu z opisem, nietypową cenę za metr, piętro powyżej liczby pięter
+oraz tytuły wyglądające jak strony wyników wyszukiwania. W szczegółach oferty
+aplikacja ostrzega także o dużej rozbieżności między ceną danego portalu a
+jednoznaczną ceną mieszkania w opisie.
+
 ## Pobieranie HTTPS
 
 Pobieranie statycznych stron portali i zdjęć sprawdza certyfikat TLS, adresy DNS

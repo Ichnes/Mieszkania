@@ -6,6 +6,19 @@ import { publicHttp } from "../../services/http/public-fetch";
 
 const current =
   "https://www.maxon.pl/oferta/mieszkanie-sprzedaz-warszawa-srodmiescie-mazowieckie-ul-zgoda-163271";
+
+test("ignores an unrelated price embedded outside the offer schema", () => {
+  const parsed = parseListing(
+    current,
+    `<script>window.promotion = {"offers":{"price":50000}};</script>
+    <script type="application/ld+json">{"@type":"Product","description":"Mieszkanie
+    z widokiem","offers":{"@type":"Offer","price":"1245000.00"}}</script>`,
+    "",
+    "maxon-163271",
+  );
+  assert.equal(parsed.priceAmount, 1245000);
+});
+
 test("current Maxon structured offer provides price, dimensions and gallery", () => {
   const data = {
     "@type": "RealEstateListing",

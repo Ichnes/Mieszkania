@@ -1,5 +1,18 @@
 # Bieżące zadania
 
+- [x] 16 grudnia 2026. Audyt importerów ośmiu portali. Przesiano 26 510
+      rekordów i odtworzono odczyt 514 archiwalnych stron w końcowej
+      próbie 723 ofert. Poprawiono wiązanie ceny z właściwą ofertą JSON-LD,
+      odczyt ceny dodatku, pola piętra i pokoi oraz pary współrzędnych.
+      Wyłączono 3 rekordy ze stron wyników Morizona, poprawiono 15 pięter
+      i usunięto 2 błędne pinezki. Dane źródłowe i historia pozostały w bazie.
+      Pełny zestaw zaliczył 427 testów API i 177 testów WWW. Pominięto
+      21 testów API zależnych od dodatkowego środowiska. Raport prywatny
+      `.local/runs/2026-12-16-audyt-importow/raport.md`.
+- [ ] Sprawdzać 190 aktywnych ofert wytypowanych przez rozszerzone
+      `data:audit`, w tym rozbieżności cen i metrażu z opisem oraz starsze
+      kondygnacje bez dostępnego archiwum. Potwierdzać wynik przed zmianą danych.
+
 - [x] 16 grudnia 2026. Audyt zdjęć w domyślnej puli strony `/oferty`.
       Przesiano 3167 aktywnych ofert. 3154 miały co najmniej jedno zdjęcie
       w lokalnej kopii. Obejrzano po dwa kadry w 30 parach i zebrano

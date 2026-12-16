@@ -2,6 +2,25 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GratkaParser } from "./gratka-parser";
 
+test("keeps coordinates from the same element or leaves the pin empty", async () => {
+  const url = "https://gratka.pl/nieruchomosci/mieszkanie/ob/123";
+  const parser = new GratkaParser();
+  const separate = await parser.parse({
+    url,
+    statusCode: 200,
+    html: '<div data-lat="52.21"></div><div data-longitude="21.02"></div>',
+  });
+  assert.equal(separate.latitude, undefined);
+  assert.equal(separate.longitude, undefined);
+  const together = await parser.parse({
+    url,
+    statusCode: 200,
+    html: '<div data-lat="52.21" data-longitude="21.02"></div>',
+  });
+  assert.equal(together.latitude, 52.21);
+  assert.equal(together.longitude, 21.02);
+});
+
 test("resolves the price of the linked offer before considering text prices", async () => {
   const parsed = await new GratkaParser().parse({
     url: "https://gratka.pl/nieruchomosci/mieszkanie/ob/123",

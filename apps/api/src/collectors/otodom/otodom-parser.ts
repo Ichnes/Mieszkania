@@ -5,9 +5,14 @@ import {
 } from "../../services/geography/address-normalization";
 import { resolveCataloguedWarsawListingAddress } from "../../services/listings/listing-address-evidence";
 import { descriptionText } from "../description-text";
+import { resolveJsonLdOffer } from "../json-ld-offer";
+import { parseCoordinatePair } from "../portal-coordinates";
 import type { FetchedListingDocument, ListingParser, ParsedListing } from "../types";
 import { extractOtodomExternalId } from "./otodom-url";
-import { parsePortalFloor as parseFloorNumber } from "../../services/listings/portal-building-facts";
+import {
+  parsePortalFloor as parseFloorNumber,
+  parsePortalFloorAndTotal,
+} from "../../services/listings/portal-building-facts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -79,7 +84,7 @@ export class OtodomParser implements ListingParser {
           );
     const priceAmount = firstNumber(
       readNumber(adNode, "target", "Price"),
-      readNumber(getRecordAtPath(productNode, ["offers"]), "price"),
+      readNumber(resolveJsonLdOffer(productNode?.offers, jsonLd), "price"),
       readNumber(adNode, "price", "value"),
       readNumber(adNode, "totalPrice", "value"),
     );
@@ -107,7 +112,7 @@ export class OtodomParser implements ListingParser {
       readNumber(adNode, "attributes", "rooms_num"),
       readNumber(productNode, "numberOfRooms"),
     );
-    const floorInfo = parseFloorInfo(findAdditionalPropertyValue(productNode, "Piętro"));
+    const floorInfo = parsePortalFloorAndTotal(findAdditionalPropertyValue(productNode, "Piętro"));
     const floor = firstNumber(
       parseFloorNumber(readString(adNode, "attributes", "floor_no")),
       readNumber(adNode, "attributes", "floor"),
@@ -128,14 +133,10 @@ export class OtodomParser implements ListingParser {
       document.url,
       description,
     );
-    const latitude = firstNumber(
-      readNumber(geoNode, "latitude"),
-      readNumber(adNode, "location", "coordinates", "latitude"),
-    );
-    const longitude = firstNumber(
-      readNumber(geoNode, "longitude"),
-      readNumber(adNode, "location", "coordinates", "longitude"),
-    );
+    const embeddedPoint = getRecordAtPath(adNode, ["location", "coordinates"]);
+    const coordinates =
+      parseCoordinatePair(geoNode?.latitude, geoNode?.longitude) ??
+      parseCoordinatePair(embeddedPoint?.latitude, embeddedPoint?.longitude);
     const sourceContactPhone = extractSourceContactPhone(adNode, productNode);
     const addressText = compactAddress(street, district, city);
     const floorPlans = extractOtodomFloorPlans(document.html, adNode);
@@ -164,8 +165,7 @@ export class OtodomParser implements ListingParser {
       neighborhood: neighborhood ?? undefined,
       street: street ?? undefined,
       addressText: addressText ?? locationLabel ?? undefined,
-      latitude: latitude ?? undefined,
-      longitude: longitude ?? undefined,
+      ...coordinates,
       sourceContactPhone: sourceContactPhone ?? undefined,
       priceAmount: priceAmount ?? undefined,
       areaSqm: areaSqm ?? undefined,
@@ -561,18 +561,6 @@ function extractStreetFromText(text: string | null | undefined) {
   const stripped = stripHtml(text) ?? text;
   const match = stripped.match(/\b(?:ul\.?|ulica)\s+([A-ZĄĆĘŁŃÓŚŹŻ0-9][^,.;<\n]{1,80})/i);
   return sanitizeStreetCandidate(match?.[1]);
-}
-
-function parseFloorInfo(value: string | null) {
-  if (!value) {
-    return { floor: null, totalFloors: null };
-  }
-
-  const match = value.match(/(\d+)\s*\/\s*(\d+)/);
-  return {
-    floor: match ? Number(match[1]) : null,
-    totalFloors: match ? Number(match[2]) : null,
-  };
 }
 
 function findAdditionalPropertyValue(productNode: JsonRecord | null, name: string) {

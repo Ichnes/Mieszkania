@@ -8,7 +8,7 @@ import {
 } from "../geography/address-normalization";
 import { inferWarsawDistrictFromAddressDescription } from "./listing-title-location";
 import { resolveCataloguedWarsawListingAddress } from "./listing-address-evidence";
-import { apartmentPriceFromBundle } from "./purchase-costs";
+import { reconcileImportedSalePrice } from "./purchase-costs";
 import type { ParsedListing } from "../../collectors/types";
 
 export function enrichListingFromDescription(listing: ParsedListing): ParsedListing {
@@ -47,9 +47,10 @@ export function enrichListingFromDescription(listing: ParsedListing): ParsedList
     ...listing,
     title: decodeListingText(listing.title),
     description,
-    priceAmount: description
-      ? apartmentPriceFromBundle(listing.priceAmount, description)
-      : listing.priceAmount,
+    priceAmount:
+      description && listing.offerType === "sale"
+        ? reconcileImportedSalePrice(listing.priceAmount, description)
+        : listing.priceAmount,
     areaSqm: areaWithoutSeparateStorage(listing.areaSqm, description),
     street,
     district,

@@ -179,6 +179,18 @@ test("does not use a sub-złoty placeholder as a sale price", () => {
   assert.equal(parsed.priceAmount, undefined);
 });
 
+test("does not import the parameters of recommended offers or pins outside Warsaw", () => {
+  const parsed = parseMorizonListing(
+    offerUrl,
+    `<h1>Mieszkanie Warszawa Bielany</h1>
+    <script>const point = {"latitude":51.763,"longitude":20.71699};</script>
+    <div>Polecane: Powierzchnia 76 m², Pokoje: 4</div>`,
+  );
+  assert.equal(parsed.areaSqm, undefined);
+  assert.equal(parsed.rooms, undefined);
+  assert.equal(parsed.latitude, undefined);
+});
+
 test("uses the dedicated Morizon location row instead of an unrelated h2 heading", () => {
   const html = `
     <script type="application/ld+json">${JSON.stringify({

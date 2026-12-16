@@ -3,6 +3,8 @@ import { descriptionText } from "../description-text";
 import type { ParsedListing, SourceListingReference } from "../types";
 import { gratkaMorizonWarsawDistrictIds } from "../location-groups";
 import { parsePortalSalePrice, readStatedSalePrice } from "../portal-sale-price";
+import { parsePortalFloorAndTotal } from "../../services/listings/portal-building-facts";
+import { isNearWarsaw } from "../portal-coordinates";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -94,21 +96,21 @@ export function parseMorizonListing(
   }
   const description =
     descriptionText(stringValue(offer?.description) || extractDescriptionHtml(html)) ?? "";
-  const text = `${title}\n${description}\n${visibleText}`;
+  const listingText = `${title}\n${description}`;
+  const text = `${listingText}\n${visibleText}`;
   const floorValue = information[normalizeLabel("Piętro")] ?? highlighted[normalizeLabel("Piętro")];
-  const floorParts = floorValue?.match(/(parter|\d+)\s*(?:\/|z)\s*(\d+)/i);
+  const floorInfo = parsePortalFloorAndTotal(floorValue);
   const areaSqm =
     numberValue(information[normalizeLabel("Pow. całkowita")]) ??
     numberValue(highlighted[normalizeLabel("Powierzchnia")]) ??
-    numberValue(text.match(/(?:Powierzchnia|powierzchni)\s*[:\n]?\s*([\d,.]+)\s*m(?:²|2)/i)?.[1]);
+    numberValue(listingText.match(/(?:Powierzchnia|powierzchni)\s*[:\n]?\s*([\d,.]+)\s*m(?:²|2)/i)?.[1]);
   const rooms =
     numberValue(information[normalizeLabel("Liczba pokoi")]) ??
     numberValue(highlighted[normalizeLabel("Pokoje")]) ??
-    numberValue(text.match(/(?:Pokoje|Liczba pokoi)\s*[:\n]?\s*(\d+)/i)?.[1]);
-  const floor =
-    floorParts?.[1]?.toLowerCase() === "parter" ? 0 : numberValue(floorParts?.[1] ?? floorValue);
+    numberValue(listingText.match(/(?:Pokoje|Liczba pokoi)\s*[:\n]?\s*(\d+)/i)?.[1]);
+  const floor = floorInfo.floor ?? undefined;
   const totalFloors =
-    numberValue(floorParts?.[2]) ?? numberValue(information[normalizeLabel("Liczba pięter")]);
+    floorInfo.totalFloors ?? numberValue(information[normalizeLabel("Liczba pięter")]);
   const yearBuilt = numberValue(information[normalizeLabel("Rok budowy")]);
   const publishedAt = parsePolishDate(information[normalizeLabel("Data dodania")]);
   const seller = recordValue(offer?.seller);
@@ -127,7 +129,7 @@ export function parseMorizonListing(
     portalLocation.district ??
     extractDistrict(`${title}\n${stringValue(offer?.name) ?? ""}\n${description}`);
   const street = extractStreetFromDescription(description) ?? portalLocation.street;
-  const city = /warszaw/i.test(text) || /\/warszawa(?:-|\/)/i.test(url) ? "Warszawa" : "Warszawa";
+  const city = "Warszawa";
   const images = extractMorizonImages(html);
   const additionalProperty = Object.entries(information).map(([normalizedName, value]) => ({
     "@type": "PropertyValue",
@@ -289,9 +291,8 @@ function extractCoordinates(html: string) {
 }
 
 function validPolishPoint(latitude: number, longitude: number) {
-  return latitude >= 49 && latitude <= 55 && longitude >= 14 && longitude <= 25
-    ? { latitude, longitude }
-    : undefined;
+  const point = { latitude, longitude };
+  return isNearWarsaw(point) ? point : undefined;
 }
 
 function extractDistrict(text: string) {
